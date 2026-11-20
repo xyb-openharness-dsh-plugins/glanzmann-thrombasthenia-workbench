@@ -11,3 +11,8 @@ output/
 *.sqlite-wal
 *.sqlite-shm
 *.db
+
+# 密钥与本地产物
+.secrets
+*.secret
+docs/release-draft/*.tgz

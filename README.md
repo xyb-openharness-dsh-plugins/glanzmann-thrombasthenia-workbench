@@ -1,44 +1,83 @@
-# 血小板无力症工作台
+# 小板宝 · 血小板无力症工作台（GT 工作台）
 
-血小板无力症（Glanzmann 血小板功能缺陷）患者与照护者的本机病程资料工作台：把散落的出血发作记录、血小板输注与止血用药、血常规与聚集功能检查整理成可核对、可回溯的出血时间轴，并整理成就诊能带着走的问题清单。
+血小板无力症（Glanzmann thrombasthenia，GT）患者与照护者的本机病程资料工作台：把散落的出血发作记录、血小板输注与止血用药、血常规与聚集功能检查整理成可核对、可回溯的出血时间轴，并整理成就诊能带着走的问题清单。**只做信息整理与就诊准备，不做诊断、不给治疗建议、不做出血严重度判定。**
 
-这是接入骨架，尚未实现真实业务。初始化后先将 [项目设计提示词](docs/DESIGN-PROMPT.md) 交给当前Agent；它应展示实际路径并以已有用户/场景/流程素材对齐设计者、研究与取舍原则。癌种项目另有 [完整专用提示词](prompts/NEW-CANCER-WORKBENCH.md)。需求见 [BRIEF](docs/BRIEF.md)，规格见 [SPEC](docs/SPEC.md)，任务见 [TASKS](docs/TASKS.md)；先读 [AGENTS](AGENTS.md)。CLI输出交接与首问，实际对话由Agent接续。
+- 认领：[issue #90](https://github.com/xyb-openharness-dsh-plugins/.github/issues/90)（claim+claimed，bot 回执 2026-11-20）
+- 版本：v0.1.0 · 状态：开发版（V2/V3 装机验证见 docs/signoffs/）
+- 家族口径：出血—止血事件表达（非肿瘤固定出口）；0 访谈 · 0 临床审核如实声明（docs/USER-RESEARCH.md）
 
-## 开发顺序
+## 疾病概要
 
-先共创SPEC和候选数据关系，再交付HTML交互工作台；由用户确认对应版本/模块后，复核SCHEMA/API并实现生产功能。确认记录见docs/PROTOTYPE-REVIEW.md；模型不依赖前端Tab/流程。模板骨架不是业务已确认。
+血小板无力症是一种罕见的遗传性出血病：血小板**数量**正常，但膜上的 αIIbβ3 受体缺陷，血小板之间无法正常聚集，伤口不容易止血。已列入中国《第二批罕见病目录》（序号 37）；《86 个罕见病病种诊疗指南（2025 年版）》第 37 篇收录（官方原件已取得，据原文转述，待医学核对）。
 
-## 当前能力
+工作台顶栏「?」与首页状态卡可打开**整页疾病概要**，四段固定：定义 → 医学资料规范和指南情况 → 目前治疗全景概要 → 发展趋势；每段带来源行（docs/SOURCES-LEDGER.md S 编号），未取得原件如实标注。概要只做解释层信息，不生成任何判断；"选哪个方案"固定出口是「这一句需要问你的医生」。
 
-- 一个 DSH 工作台注册、认证的健康接口、版本展示与标准/大字切换。
-- 已明确选择布局：business-first。business-first 使用 customFrame；模板不创建会话或复制聊天。需要 AI 协助时按官方合同接入原生 conversation 和会话管理。
-- 无业务数据库、无演示患者、无真实密钥；所有业务页按确认 spec 逐项实现。
+## 关键功能（真实渲染截图，1280×860）
 
-## 开发与本地验收
+![速览：状态卡与快捷入口](docs/screenshots/v0.1-01-dashboard-A.png)
+速览把「未出血第 N 天 / 距上次出血 / 近 90 天出血次数」放在最上面——这些数字由你记录的出血事件算出，不是医生判断。
 
-需要 Node.js 22+、Git、包管理器和可用 DSH Desktop；采用 SQLite 时另核验 node:sqlite 版本条件。宿主 peers 的范围仅是模板基线，请与目标 Desktop 实际依赖核对。
+![AI 对话（演示态）](docs/screenshots/v0.1-02-agent-pane.png)
+开发版/独立打开时 AI 面板明说未接通；装机态由 DSH 宿主提供原生对话，草稿只填不发。
+
+![一图秀（B 档案）](docs/screenshots/v0.1-03-onechart-B.png)
+血常规（数量线）、凝血筛查、聚集功能、缺铁随访四组分开画；不同医院/方法不合并不连线，只标末点数值。
+
+![出血时间线（B 档案）](docs/screenshots/v0.1-04-timeline-B.png)
+出血区间带 + 诱因登记 + 治疗/复诊节点分层展示；私密出血不进聚合计数。
+
+![指标卡 3D 翻面](docs/screenshots/v0.1-05-metric-flipped.png)
+卡片正面是最近值/可比差值/次数/来源，背面固定高度翻转出趋势折线；方法变化自动拆组断线。
+
+![用药折叠卡（收起）](docs/screenshots/v0.1-06-fold-collapsed.png)
+![用药折叠卡（展开）](docs/screenshots/v0.1-07-fold-expanded.png)
+氨甲环酸/铁剂按折叠卡记录，照抄处方原话，不做剂量换算与判定。
+
+![疾病概要整页](docs/screenshots/v0.1-08-disease-primer.png)
+四段整页面板，Esc 与返回键一层一退，关闭后焦点回到触发按钮。
+
+![报告详情整页视图](docs/screenshots/v0.1-09-page-view.png)
+报告/登记页走整页视图：返回与关闭双入口，历史栈只退一层。
+
+![临床研究检索](docs/screenshots/v0.1-10-clinical-search.png)
+真实快照 35 条（相关 15，2026-11-21 采集）；检索按条件排序不掺分数，匹配页给「n/m 项对得上」分母与证据链三态。
+
+## 怎么用
+
+1. **装机态（推荐）**：在 DSH Desktop 安装本包后打开；业务资料默认落在 `dshHomePath('gt')`，顶栏「配置目录」可改（主目录/桌面/下载根/tmp 会被拒绝）。
+2. **记出血**：出血日志 → 记一次出血 → 填开始/结束（未止留空）/部位自述/医生处置原话 → 保存到本机数据库。
+3. **归档化验**：化验 → 记一笔 → 指标/日期/数值/方法/机构；聚集试验单独立组，缺项留空。
+4. **记输注**：治疗 → 记一次输注 → 日期/内容原话/有无反应（反应单列字段）。
+5. **门诊前**：就诊 → 问题清单收集想问的问题（可标私密）→ 档案总览导出带走。
+6. **新建我的档案**：侧栏档案按钮 → 档案管理 → 填名称/标签 → 创建后自动切换（写入 sqlite，is_demo=0，与演示档案并存，演示档案不可删）。
+7. **看疾病概要**：顶栏「?」或首页状态卡 → 整页四段。
+8. **看研究**：临床研究 → 匹配/检索/收藏三步；登记状态一律「未核实」，是否适合你问医生。
+
+## 数据与口径
+
+- 数据只存本机（SQLite + 用户资料目录）；卸载不删除资料目录。
+- 演示档案 A/B 为**合成示例**并明示标注；新建档案从空记录开始，与演示数据隔离（is_demo 标记）。
+- 私密记录三出口（导出/摘要预览/AI 上下文）代码级过滤；页面标注「N 条中私密 M 条未计入」。
+- 无判读列：没有诊断/分级/疗效字段；「未出血第 N 天」等派生值读时计算，不落库。
+- 医学阈值与分型一律【待核】占位（0 临床审核）；来源台账 docs/SOURCES-LEDGER.md（S01–S13）。
+- 临床试验快照：research/gt/ 四件套（manifest/jsonl/sqlite/README），35 条 · 相关 15 · chictr_online FAILED 如实记录（不算「查过」）；相关少 ≠ 没有研究——检索词命中才进池。
+
+## 开发
 
 ```bash
 npm install
-npm run check
-npm run pack:check
-npm pack
+npm run check        # 语法+合同+检查链+单测（exit 0）
+npm run build:client # src/client.js → lib/client.js
+npm start -- --root <用户资料目录>   # 独立启动开发版（禁主目录/桌面/下载根/tmp）
+node scripts/probe-glanzmann-thrombasthenia-m2.mjs --url http://127.0.0.1:8124/prototypes/v0.2/index.html
+node scripts/probe-disease-primer.mjs --url http://127.0.0.1:8124/prototypes/v0.2/index.html
+node scripts/probe-page-view.mjs --url http://127.0.0.1:8124/prototypes/v0.2/index.html
 ```
 
-`npm run check` 只保证"能装"（语法 + 装包合同），第一天就该是绿的。`npm run audit` 管"还是不是家族里的一员"：版本三处一致、`lib/layout.js` 面板参数单一来源、检查链完整、文档与密钥卫生，**只看代码与文件，不看文档自述**。新项目刚生成时 audit 必然有 fail，那是待办清单；交付/发布前必须清零，存在 fail 不得发布（`npm run release:check` 一次跑完两者）。
+- 文档套装：SPEC / USER-RESEARCH / SCENARIOS / PATIENT-FLOW / DIFF-MATRIX / INTERACTION-DESIGN / CLINICAL-DATA / DEV-REQUIREMENTS（+日期版）/ DEV-PLAN。
+- 闸口签认：docs/signoffs/（自动签认，全部待晨审追认）。
+- M7/M8 发布与 BACKLOG 回填草稿冻结在 docs/release-draft/，未获明确授权不执行。
 
-跑的时间点：**每次改完**跑 `check`；**G2 原型确认后、写业务代码前**先跑一次 `audit`（这时缺的多是 `lib/layout.js`、`VERSION` 这类结构，越早补越便宜）；**交付/装机前**必须跑 `release:check`；**发布或投稿前**把 `npm run audit --json` 的 `xx/xx 通过 · N 失败 · M 待人工` 抄进 `docs/RELEASE.md` 的「家族一致性」一行。`✗` 是结构缺口（补齐，或在 `docs/DEV-REQUIREMENTS-<日期>.md` 写明偏离理由并由用户确认），`!` 是需人工判断的项（逐条给「已人工确认 / 确实没有」）。
+---
 
-`npm install` 可能按 npm 策略解析 peer；勿为消警告重复打包宿主 runtime。客户端本身是单文件；引入 TS/组件库后需添加构建步骤并保留单文件导出。
-
-本地安装入口以当前 Desktop/CLI 帮助为准。安装后按 [docs/06-VALIDATION-AND-RELEASE.md](docs/06-VALIDATION-AND-RELEASE.md) 与官方自测完成真实 UI 验收，并填写 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。静态检查不代表已加载。
-
-Logo 来源与使用限制见 assets/README.md。许可证、作者、仓库/发布策略由本项目维护者确认后填写；模板默认为 private/UNLICENSED。
-
-感谢小x宝社区、DataElement 社区，以及 sam / hhx / 繁华的 ❤️ 贡献。
-
-初始化来源记录见 `.dsh-wb-starter.json`。更新社区脚手架不会覆盖本项目；需要升级时先用相同确认配置在临时目录生成，再审阅差异。CLI 用法见 [docs/CLI-GIT.md](docs/CLI-GIT.md)。
-
-## HTML先行与数据演进
-
-业务开发前先交付HTML交互工作台原型、实际预览并由用户确认版本/hash和范围。数据设计先区分领域事实、流程状态和页面读模型，走查前端/流程变化、兼容与迁移；原型对象不直接作为表。见[规范](docs/14-HTML-AND-DATA-CONTRACT.md)。
+初始化来源记录见 `.dsh-wb-starter.json`。许可证、作者由项目维护者确认后填写；模板默认为 private/UNLICENSED。感谢小x宝社区、DataElement 社区，以及 sam / hhx / 繁华的 ❤️ 贡献。
