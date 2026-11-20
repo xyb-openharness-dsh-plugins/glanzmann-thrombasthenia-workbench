@@ -1,0 +1,6 @@
+- insert:
+    - id: gt-main
+      name: "@xyb-community/glanzmann-thrombasthenia-workbench"
+      # 接线前置：宿主把业务资料根目录指向 dshHomePath('gt')
+      config:
+        root: !!js dshHomePath('gt')
