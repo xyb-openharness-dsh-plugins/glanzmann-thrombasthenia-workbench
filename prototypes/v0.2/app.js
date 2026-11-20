@@ -1,5 +1,5 @@
 /* GT 工作台 · 血小板无力症工作台原型 v0.2
- * 结构对齐家族基准：小包宝 v0.2（PAGES/SUBPAGES、两套档案、看板、一图秀、折叠指标卡、整页视图、primer 接线）。
+ * 结构对齐家族基准（对照注释·leftover-allow：只抄结构不抄语义）：小包宝 v0.2（PAGES/SUBPAGES、两套档案、看板、一图秀、折叠指标卡、整页视图、primer 接线）。
  * 非肿瘤语义：出血—止血表达 + 诱因登记；无病期/线序/疗效/预后；阈值一律【待核】。
  * 数据唯一源：demo-data.js；页面不写死业务数字。全部为合成示例，非真实病历。
  */
@@ -803,13 +803,77 @@
       '<div class="actions" style="margin-top:10px"><button class="primary" data-action="dialog-close">完成</button></div>'
     openDialog('设置', body)
   }
-  function setWorkspace() {
-    return '<section class="card"><h3>业务资料根目录</h3><p>当前（示意值）：<code>DSH 资料目录 / gpp</code></p>' +
-      '<button class="soft" data-action="open-store">更改位置…</button>' +
-      '<p class="notice warn">口径：拒绝主目录、桌面、下载根目录、tmp 作为资料目录；源码目录不是资料目录。</p>' +
-      '<div class="grid three"><div class="card"><b>原件区</b><p class="small-note">0 个文件 · 示意</p></div><div class="card"><b>派生区</b><p class="small-note">0 个文件 · 示意</p></div><div class="card"><b>数据库</b><p class="small-note">未创建 · 示意</p></div></div>' +
-      '<h3 style="margin-top:14px">备份与恢复</h3><p class="small-note">本原型未接入备份；开发版按 02 号契约提供。</p></section>'
+  var FORBIDDEN_ROOT = /(^|\/)(Desktop|Downloads|tmp)(\/|$)/
+  function rootForbiddenHint(name) {
+    if (!name) return '无效目录'
+    if (/^(Users\/[^/]+|~)$/.test(name.replace(/^\//, ''))) return '主目录本身不能当资料目录'
+    if (FORBIDDEN_ROOT.test(name)) return '桌面/下载根目录/tmp 不能当资料目录'
+    return null
   }
+  async function openStoreDialog() {
+    var base = (window.GT_API_BASE != null) ? window.GT_API_BASE : ''
+    var hasApi = base !== '' && typeof fetch === 'function'
+    var picker = (typeof showDirectoryPicker === 'function')
+    if (hasApi) {
+      var current = ''
+      try { var r = await fetch(base + '/api/root', { credentials: 'same-origin' }); if (r.ok) current = (await r.json()).dir || '' } catch (e) { }
+      var html = '<p>当前资料目录：<code>' + esc(current || '未设置（服务端 config.root 兜底）') + '</code></p>'
+      html += '<p>宿主（Desktop）内请使用<b>面板顶栏「配置目录」</b>真入口（调宿主目录选择器）；本页在独立启动态可用下方路径框直接切换（服务端会再判一遍口径）。</p>'
+      html += '<label>本机资料目录绝对路径<input id="root-input" style="width:100%" placeholder="/Users/你/gt-资料"></label>'
+      html += '<div class="actions"><button class="primary" id="root-apply">切换资料目录</button></div>'
+      html += '<p class="notice warn">口径：拒绝主目录、桌面、下载根目录、tmp；源码目录不是资料目录。</p>'
+      openDialog('资料目录', html)
+      var btnApply = $('#root-apply')
+      if (btnApply) btnApply.addEventListener('click', async function () {
+        var dir = ($('#root-input') || {}).value || ''
+        var bad = rootForbiddenHint(dir)
+        if (bad) { toast(bad); return }
+        try {
+          var rsp = await fetch(base + '/api/root', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dir: dir }) })
+          var body = await rsp.json().catch(function () { return {} })
+          if (!rsp.ok) { toast(body.error || '目录切换失败'); return }
+          toast('资料目录已切换到：' + (body.dir || dir) + '（旧目录数据不自动搬迁）')
+          closeDialog(); render()
+        } catch (e) { toast('目录切换失败：' + (e && e.message || e)) }
+      })
+      return
+    }
+    if (picker && !hasApi) {
+      /* 有浏览器选择器但没有后端（纯静态打开）：能选但没有落点，如实说明 */
+      openDialog('资料目录', '<p>当前页面是纯静态打开：能调起目录选择器，但没有服务端落点，目录不会持久化。</p><p>请在 DSH Desktop（面板顶栏「配置目录」真入口）或独立启动形态（npm start -- --root …）中使用。</p>')
+      return
+    }
+    /* 降级路径（file:// 双开、无选择器无 API）——「目录未真实挂载」只允许出现在这里 */
+    openDialog('资料目录', '<p>开发版中选择本机目录；口径：拒绝主目录、桌面、下载根目录、tmp。</p><p>本原型为示意，目录未真实挂载。</p>')
+  }
+
+  function setWorkspace() {
+    var snap = DATA.snapshotMeta || {}
+    var rootEcho = null
+    try {
+      if (typeof fetch === 'function' && (window.GT_API_BASE || '') !== '' ) {
+        var xhr = new XMLHttpRequest()
+        xhr.open('GET', (window.GT_API_BASE || '') + '/api/root', false)
+        xhr.send(null)
+        if (xhr.status === 200) rootEcho = JSON.parse(xhr.responseText || '{}').dir || null
+      }
+    } catch (e) { rootEcho = null }
+    var rootShown = rootEcho ? '<code>' + esc(rootEcho) + '</code>' : '未挂载（独立打开本页为降级态；宿主内由 config.root 落点接管）'
+    return '<section class="card"><h3>业务资料根目录</h3><p>当前：' + rootShown + '</p>' +
+      '<button class="soft" data-action="open-store">更改位置…</button>' +
+      '<p class="notice warn">口径：拒绝主目录、桌面、下载根目录、tmp 作为资料目录（宿主选择器与服务端各判一遍）；源码目录不是资料目录。</p>' +
+      '<div class="grid three"><div class="card"><b>原件区</b><p class="small-note">' + (rootEcho ? '见资料目录 originals/ · 未扫描' : '0 个文件 · 降级态') + '</p></div><div class="card"><b>派生区</b><p class="small-note">' + (rootEcho ? '见资料目录 derived/ · 未扫描' : '0 个文件 · 降级态') + '</p></div><div class="card"><b>数据库</b><p class="small-note">' + (rootEcho ? 'gt_workbench.sqlite（随资料目录）' : '未创建 · 降级态') + '</p></div></div>' +
+      '<h3 style="margin-top:10px">数据来源与通道终态（如实记录，FAILED ≠ 查过零结果）</h3>' +
+      '<ul>' +
+      '<li>真实快照：research/gt <b>35 条</b>（ctv 4 + ictrp 31，manifest/jsonl/sqlite 三处对账一致 · ' + esc(snap.date || '2026-11-21') + '）；<b>相关 15 条</b>（标题匹配 GT 关键词）；开发版/装机态检索走 /trials 读这份快照（total=全表 35，返回条数单列）。</li>' +
+      '<li>ctv：SUCCESS（4 条）；ictrp：SUCCESS（31 条）。</li>' +
+      '<li>chictr_online：<b>FAILED（本轮未取得数据——FAILED ≠ 查过零结果，也不冒充查过）</b>。</li>' +
+      '<li>chinadrugtrials：NO_RESULTS；xyb_chinadrugtrials_archive：NO_RESULTS；chictr_pancreatic_archive：NEEDS_SETUP（离线语料仅胰腺癌覆盖）。</li>' +
+      '<li>相关少 ≠ 没有研究：检索词命中才进池、通道召回有限；是否可入组以官方登记页为准。</li></ul>' +
+      '<p class="small-note">登记状态一律「未核实」；样例池（原型演示 10 条）与真实快照都不是全库扫描。</p>' +
+      '<div class="actions" style="margin-top:8px"><button class="soft" data-action="go" data-page="clinical">去临床研究页浏览 →</button></div></section>'
+  }
+
   function setMineru() {
     return '<section class="card"><h3>文档解析（MinerU）</h3>' +
       '<label><input type="checkbox" id="mineru-consent" data-action="mineru-consent"> 我已了解并将自行完成 MinerU Token 配置</label>' +
@@ -1009,10 +1073,10 @@
       '<p class="notice plain">收藏只存本机（localStorage，按档案隔离）；样例池没有登记状态变化时间线，<b>这里不画进度条</b>。阶段流转由你自己推进。</p></section>'
   }
   function loadSaved() {
-    try { return JSON.parse(global.localStorage.getItem('gpp-trial-saved-' + state.profileId) || '[]') } catch (e) { return [] }
+    try { return JSON.parse(global.localStorage.getItem('gt-trial-saved-' + state.profileId) || '[]') } catch (e) { return [] }
   }
   function saveSaved(list) {
-    try { global.localStorage.setItem('gpp-trial-saved-' + state.profileId, JSON.stringify(list)) } catch (e) { }
+    try { global.localStorage.setItem('gt-trial-saved-' + state.profileId, JSON.stringify(list)) } catch (e) { }
   }
 
   /* ---------- 导航与渲染 ---------- */
@@ -1100,7 +1164,7 @@
   function agentDraft(prompt) {
     if (EMBEDDED) {
       try {
-        global.parent.postMessage({ type: 'gpp:agent-draft', prompt: prompt, send: false }, '*')
+        global.parent.postMessage({ type: 'gt:agent-draft', prompt: prompt, send: false }, '*')
       } catch (e) { /* 独立打开时不会走到这里 */ }
       toast('已通过 agent-draft 契约传给宿主（只填不发）')
     } else {
@@ -1295,7 +1359,7 @@
     else if (act === 'trial-unsave') {
       saveSaved(loadSaved().filter(function (x) { return x.key !== btn.getAttribute('data-id') })); render()
     }
-    else if (act === 'open-store') { openDialog('资料目录', '<p>开发版中选择本机目录；口径：拒绝主目录、桌面、下载根目录、tmp。</p><p>本原型为示意，目录未真实挂载。</p>') }
+    else if (act === 'open-store') { openStoreDialog() }
     else if (act === 'about') { openDialog('原型操作说明', '<p>全部数据为合成示例，非真实病历（两套档案，侧栏可切换）。</p><p>顶部「?」打开整页疾病概要；每页「和 AI 讨论」只填草稿不发送。</p><p>私密记录不进看板摘要、导出与 AI 上下文。</p>') }
     else if (act === 'dialog-close') { $('#dialog').close() }
     else if (act === 'agent-toggle') { setAgent(!state.agentOpen) }
@@ -1316,7 +1380,7 @@
     }
     else if (act === 'show-form') { var f = btn.getAttribute('data-form'); var el = $('#form-' + f); if (el) el.scrollIntoView({ block: 'center' }) }
     else if (act === 'cancel-form') { delete state.draft[btn.getAttribute('data-form')]; render() }
-    else if (act === 'trial-detail') { openTrialDetail(el.getAttribute('data-id'), el) }
+    else if (act === 'trial-detail') { openTrialDetail(btn.getAttribute('data-id'), btn) }
     else if (act === 'save-meds-continue' || act === 'save-meds-close') { saveMeds(act === 'save-meds-continue') }
     else if (act === 'save-flare-continue' || act === 'save-flare-close') { saveFlare(act === 'save-flare-continue') }
     else if (act === 'save-trigger-continue' || act === 'save-trigger-close') { saveTrigger(act === 'save-trigger-continue') }

@@ -1,6 +1,6 @@
 #!/usr/bin/node
 /**
- * public/ 定点移植（GPP 工作台版）：**复制原型 → 定点替换**，不手抄。
+ * public/ 定点移植（GT 工作台版）：**复制原型 → 定点替换**，不手抄。
  *
  * 阶段口径（M0 骨架）：
  *   - 本仓还没有 prototypes/v0.2/（M2 才建全套原型）。原型目录不存在时，public/ 自身
@@ -29,8 +29,8 @@ const CHECK = process.argv.includes('--check');
 const FILES = ['index.html', 'app.js', 'style.css', 'demo-data.js', 'trial-match.js', 'primer-data.js', 'primer.js', 'primer.css'];
 
 /* 原型存在时的白名单替换点（M2 起生效；日期与措辞按当期原型核对后再启用） */
-const TITLE_OLD = '<title>GPP 工作台 · 泛发性脓疱型银屑病（交互原型 v0.2）</title>';
-const TITLE_NEW = '<title>GPP 工作台 · 泛发性脓疱型银屑病</title>\n<meta name="robots" content="noindex,nofollow">';
+const TITLE_OLD = '<title>GT 工作台 · 血小板无力症（交互原型 v0.2）</title>'; // leftover-allow: 定点移植的替换源常量，须逐字保留旧标题
+const TITLE_NEW = '<title>GT 工作台 · 血小板无力症</title>\n<meta name="robots" content="noindex,nofollow">';
 const BAR_OLD = '    <span>交互原型 v0.2 · 全部为模拟资料 · 合成示例</span>\n    <span>仅本页演示 · 未接入 DSH/AI</span>';
 const BAR_NEW = '    <span>开发版 · 本机数据 · 不上传 · AI 面板由宿主提供 · 业务数据仍为演示内容直到导入真实资料</span>\n    <span>版本 <b>__VERSION_DISPLAY__</b></span>';
 const CHIP_OLD = '<span class="ver-chip" id="ver-chip">v0.1.0</span>';
@@ -62,7 +62,7 @@ const BOOT_BLOCK = `
     if (!b || !Array.isArray(b.profiles) || !b.profiles.length || b.TODAY == null) throw new Error('bootstrap 形状不符')
     window.DEMO_DATA.TODAY = b.TODAY
     window.DEMO_DATA.profiles = b.profiles
-    var app = window.GPP_APP
+    var app = window.GT_APP
     if (app && app.render) {
       app.state.profileId = b.profiles[0].id
       app.state.page = 'dash'
@@ -71,7 +71,7 @@ const BOOT_BLOCK = `
       app.state.picked = {}
       app.render()
     }
-    window.GPP_API_BASE = apiBase
+    window.GT_API_BASE = apiBase
     console.info('[workbench] 已切换到本机数据库数据（' + b.profiles.length + ' 个档案）')
   }).catch(function (e) {
     console.warn('[workbench] bootstrap 不可用，继续使用演示数据：', String(e && e.message || e))

@@ -28,6 +28,10 @@ const SELF = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /* 底本病种/品牌词表：[正则, 说明]。只列"一出现就说明没改名"的强特征词。 */
 export const LEFTOVER_PATTERNS = [
+  [/\bGPP\b/, 'GPP（泛发性脓疱型银屑病）缩写残留'],
+  [/gpp-workbench/, 'GPP 工作台仓库名残留'],
+  [/脓疱|银屑病/, 'GPP 病种词残留'],
+  [/\bPackPal\b|小包宝/, 'GPP 工作台品牌名残留'],
   [/\bCerviPal\b/, '宫颈工作台品牌名'],
   [/小莲宝/, '宫颈工作台品牌名（中文）'],
   [/cervical-workbench/, '宫颈工作台仓库名'],

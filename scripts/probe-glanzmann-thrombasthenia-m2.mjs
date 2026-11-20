@@ -1,7 +1,7 @@
 /* GT 工作台 M2 项目探针：对 prototypes/v0.2 真实浏览器断言（IP/C/MT/Q/A/TRIAL/PRIMER 组）
  * 通用铁律：先证明被测对象非空，再断言相等；SKIP 不计覆盖。
  * 全量路由探针：覆盖 ROUTES 全部叶子路由（与 check-probe-coverage.mjs 对账）。
- * 用法：node scripts/probe-gpp-m2.mjs [--port N] [--url http://...]
+ * 用法：node scripts/probe-glanzmann-thrombasthenia-m2.mjs [--port N] [--url http://...]
  * 依赖：puppeteer-core + 本机 Chrome（CHROME_PATH 可覆盖）。
  */
 import { createServer } from 'node:http'
@@ -370,12 +370,15 @@ async function main() {
     msgs: window.__msg__
   }))
   t('Q14', '页面「和 AI 讨论」打开演示面板并填入草稿', draft.paneVisible && draft.text.includes('和 AI 讨论本页'), { ok: draft.paneVisible })
-  t('Q17', '草稿只填不发（发送键 disabled、无 postMessage、type 为 gpp:agent-draft 形态）', draft.sendDisabled && draft.msgs.length === 0, draft.msgs)
+  t('Q17', '草稿只填不发（发送键 disabled、无 postMessage、type 为 gt:agent-draft 形态）', draft.sendDisabled && draft.msgs.length === 0, draft.msgs)
   t('Q19', '携带上下文不含判定词', !/诊断|分级|预后|建议|风险/.test(draft.text), { text: draft.text.slice(0, 60) })
 
   /* ---------- 晨审回归：设置弹层 / 临床四段 / 看板指标卡 / 指标体系 ---------- */
   await page.evaluate(() => { window.GT_APP.state.page = 'dash'; window.GT_APP.render() })
   await page.click('[data-action="settings"]')
+  /* 点到 MinerU tab 再断言「未接入」如实（tab 内容懒渲染，只看首 tab 等于没查） */
+  await page.evaluate(() => [...document.querySelectorAll('[data-action="settings-tab"]')].find(b => b.textContent.includes('MinerU'))?.click())
+  await new Promise(r => setTimeout(r, 120))
   const cfg = await page.evaluate(() => ({
     open: document.querySelector('#dialog').open,
     tabs: [...document.querySelectorAll('[data-action="settings-tab"]')].map(b => b.textContent.trim()),
@@ -406,7 +409,7 @@ async function main() {
       nm: /项对得上/.test(txt) || txt.includes('可对照项不足'),
       chain: txt.includes('证据链'),
       pool: txt.includes('候选池口径：已载 10（本地样例池）/ 返回 10 / 不是全库扫描'),
-      sampleDate: txt.includes('样例日期 2026-11-20'),
+      sampleDate: txt.includes('样例日期 2026-11-21'),
       tier: txt.includes('分层'),
       noFake: !txt.includes('入选概率'),
       enroll: txt.includes('入排标准请到官方登记页核对')
@@ -437,11 +440,11 @@ async function main() {
     a.state.page = 'clinical'; a.state.sub.clinical = 'match'; a.render()
     document.querySelector('[data-action="trial-save"]').click()
   })
-  const savedA = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-a') || '[]').length)
+  const savedA = await page.evaluate(() => JSON.parse(localStorage.getItem('gt-trial-saved-demo-a') || '[]').length)
   await page.evaluate(() => document.querySelector('[data-action="trial-reject"]').click())
-  const afterReject = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-a') || '[]').length)
+  const afterReject = await page.evaluate(() => JSON.parse(localStorage.getItem('gt-trial-saved-demo-a') || '[]').length)
   await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-b'; a.render() })
-  const savedB = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-b') || '[]').length)
+  const savedB = await page.evaluate(() => JSON.parse(localStorage.getItem('gt-trial-saved-demo-b') || '[]').length)
   await page.evaluate(() => localStorage.clear())
   t('CLIN4', '收藏 saved_trial 入本机、拒收零副作用（收藏数不变）', savedA === 1 && afterReject === 1, { savedA, afterReject })
   t('SAVED-ISO', '收藏按档案隔离（B 档案收藏为空）', savedB === 0, { savedB })
