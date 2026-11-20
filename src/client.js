@@ -26,14 +26,14 @@ const FORBIDDEN_DIR = /((Desktop|桌面)$|(Downloads?|下载(夹)?)$|^(\/tmp|\/p
 const isForbiddenDir = (dir) => HOME_EXACT.test(dir) || FORBIDDEN_DIR.test(dir)
 
 export const META = {
-  title: 'GPP 工作台 · 泛发性脓疱型银屑病',
-  panelTitle: 'GPP · 泛发性脓疱型银屑病工作台',
-  icon: '🧴',
+  title: 'GT 工作台 · 血小板无力症',
+  panelTitle: 'GT · 血小板无力症工作台',
+  icon: '🩸',
   repository: 'https://github.com/xyb-openharness-dsh-plugins/glanzmann-thrombasthenia-workbench',
-  description: '本机优先的泛发性脓疱型银屑病（GPP）发作—缓解记录、体温与血象炎症指标趋势（可比组不合并）、按次治疗登记、复诊准备工作台（合成演示）',
-  audience: 'GPP 患者与授权代记者',
-  requirements: '本机数据整理；不做诊断、不给处置建议、不做发作判定，判断由用户与其医生做出。',
-  author: '小愈宝社区贡献者（品牌占位名待晨审追认）',
+  description: '本机优先的血小板无力症（GT）出血—止血记录、血常规与聚集功能检查趋势（可比组不合并）、血小板输注与止血用药按次登记、复诊准备工作台（合成演示）',
+  audience: '血小板无力症患者与授权代记者',
+  requirements: '本机数据整理；不做诊断、不给处置建议、不做出血判定，判断由用户与其医生做出。',
+  author: '小板宝社区贡献者（品牌占位名待晨审追认）',
 }
 
 export const CLIENT_NAME = 'gt-workbench'
@@ -215,8 +215,8 @@ export function buildPanel(React, layout, host) {
 
   function onboardingPrompt() {
     return [
-      '你正在协助我使用「GPP 工作台（泛发性脓疱型银屑病）」。它只整理本机资料，不做诊断、不给处置建议、不做发作判定。',
-      '里面是我自己记录的脓疱发作与缓解经过、体温与血象炎症指标、按次治疗登记、日常用药与复诊问题清单。',
+      '你正在协助我使用「GT 工作台（血小板无力症）」。它只整理本机资料，不做诊断、不给处置建议、不做出血判定。',
+      '里面是我自己记录的出血发作与止血经过、血常规与聚集功能检查、血小板输注与止血用药登记、日常用药与复诊问题清单。',
       '分工：你帮我汇总已记录的内容、指出缺项；判断和处置由我和我的医生决定。',
       '没有记录的项请写“没有”，不要补写或推测；标了私密的内容不要复述。',
     ].join('\n')

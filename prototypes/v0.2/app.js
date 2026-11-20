@@ -922,7 +922,7 @@
   /* ③ 匹配：分层 + 逐条证据链；百分数只在展示层算（35 号 E3③/E4/E7） */
   function clinicalMatch() {
     var pool = DATA.trialsDemo || []
-    var poolNote = '候选池口径：已载 ' + pool.length + '（本地样例池）/ 返回 ' + pool.length + ' / 不是全库扫描 · 样例日期 ' + esc((DATA.snapshotMeta || {}).date || '未标注') + '；原型演示用本地样例池，开发版/装机态走 /trials 读真实快照 11 条。'
+    var poolNote = '候选池口径：已载 ' + pool.length + '（本地样例池）/ 返回 ' + pool.length + ' / 不是全库扫描 · 样例日期 ' + esc((DATA.snapshotMeta || {}).date || '未标注') + '；原型演示用本地样例池，开发版/装机态走 /trials 读真实快照 35 条（相关 15；chictr_online FAILED 不计查过）。'
     var cards = pool.map(function (r) { return matchCard(r) }).join('')
     return '<section class="card"><h3>匹配结果</h3>' +
       '<p class="notice plain">' + poolNote + ' 偏好：<b>' + esc(prefLabel()) + '</b>（可在「建档」改）。百分数只在展示层计算，不入库、不写任何判读列。</p>' +

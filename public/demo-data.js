@@ -25,7 +25,7 @@ window.DEMO_DATA = {
     { key: 'iron', title: '缺铁随访（慢性失血）', items: ['铁蛋白'] }
   ],
   /* 临床样例池元信息（35 号原型态）：本地样例池，正式快照 M4 接入；登记状态一律未核实 */
-  snapshotMeta: { count: 10, date: '2026-11-20', kind: '本地样例池（正式快照 M4 接入）' },
+  snapshotMeta: { count: 10, date: '2026-11-20', kind: '本地样例池（正式快照已采集：35 条 / 相关 15，见 research/gt）', snapshot: 35, relevant: 15 },
   /* 临床登记浏览的样例池：真实结构、非全库、不含可用登记号（35 号 E2 口径；正式快照 M4 接入） */
   trialsDemo: [
     { recordId: 'sample-01', registryNumbers: [{ registry: '登记号', value: '样例占位（M4 回填）' }], title: 'rFVIIa 治疗血小板无力症出血发作的多中心研究（样例）', studyType: '介入性', phase: 'III期', region: '多国', pathology: '需血小板功能检查记录', status: '招募中', sortDate: '2024-06-01', source: '样例池', statusNote: '登记状态，未核实（样例池）' },

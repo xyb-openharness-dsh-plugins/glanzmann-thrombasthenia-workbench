@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * fetch-gpp-trials-2026.mjs — 泛发性脓疱型银屑病 2026 临床试验采集（25 号 ZERO-TO-DEV §1.3）
+ * fetch-gt-trials-2026.mjs — 血小板无力症 2026 临床试验采集（25 号 ZERO-TO-DEV §1.3）
  *
  * 唯一入口：unified-trial-mcp（MCP stdio，绝不自己拼 URL）。
  * 不传 sourceIds → 所有来源给出各自终态；离线语料（仅胰腺癌覆盖）以
@@ -12,8 +12,8 @@
  *   statuses[]: { sourceId, state, reasonCode?, explanation?, coverage?, freshness? }
  *
  * 用法：
- *   node scripts/fetch-aml-trials-2026.mjs --dry-run
- *   node scripts/fetch-aml-trials-2026.mjs
+ *   node scripts/fetch-gt-trials-2026.mjs --dry-run
+ *   node scripts/fetch-gt-trials-2026.mjs
  */
 
 import { spawn } from 'node:child_process';
@@ -31,10 +31,10 @@ const SNAPSHOT_DATE = new Date(Date.now() - new Date().getTimezoneOffset() * 600
 
 // 采集口径（与 docs/CLINICAL-DATA-2026.md §采集关键词口径 一致，改口径两处同改）
 const QUERIES = [
-  { keyword: '泛发性脓疱型银屑病', note: '中文标准名' },
-  { keyword: 'generalized pustular psoriasis', note: '英文标准名' },
-  { keyword: 'pustular psoriasis', note: '宽检索上位词（去重靠登记号）' },
-  { keyword: '脓疱型银屑病', note: '中文宽检索' },
+  { keyword: '血小板无力症', note: '中文标准名' },
+  { keyword: 'Glanzmann thrombasthenia', note: '英文标准名' },
+  { keyword: 'thrombasthenia', note: '宽检索上位词（去重靠登记号）' },
+  { keyword: 'inherited platelet disorder', note: '家族上位词宽检索（去重靠登记号）' },
 ];
 const PER_SOURCE_LIMIT = 200;
 
@@ -80,7 +80,7 @@ class McpClient {
   async init() {
     await this.request('initialize', {
       protocolVersion: '2024-11-05', capabilities: {},
-      clientInfo: { name: 'gpp-workbench-fetch', version: '0.1.0' },
+      clientInfo: { name: 'gt-workbench-fetch', version: '0.1.0' },
     }, 30000);
     this.notify('notifications/initialized', {});
   }
@@ -176,7 +176,7 @@ async function main() {
   const jsonlPath = join(OUT_DIR, 'trials-2026.jsonl');
   writeFileSync(jsonlPath, lines.length ? lines.join('\n') + '\n' : '');
 
-  const dbPath = join(OUT_DIR, 'gpp_trials_2026.sqlite');
+  const dbPath = join(OUT_DIR, 'gt_trials_2026.sqlite');
   if (existsSync(dbPath)) rmSync(dbPath);
   const db = new DatabaseSync(dbPath);
   db.exec(`CREATE TABLE trials (
@@ -218,19 +218,19 @@ async function main() {
   db.close();
 
   const manifest = {
-    topic: 'pustular psoriasis', year: '2026', snapshotDate: SNAPSHOT_DATE,
+    topic: 'glanzmann thrombasthenia', year: '2026', snapshotDate: SNAPSHOT_DATE,
     tool: `unified-trial-mcp @ ${UTS_CLI}`,
     queries: QUERIES, perSourceLimit: PER_SOURCE_LIMIT,
     recordCount: lines.length, dbCount, sourceStatusRows: statusCount,
     honesty: {
-      offlineCorpora: 'ChiCTR/CDE/CTV 离线语料仅胰腺癌覆盖；泛发性脓疱型银屑病只依赖在线通道终态，见 source_statuses 表',
+      offlineCorpora: 'ChiCTR/CDE/CTV 离线语料仅胰腺癌覆盖；血小板无力症只依赖在线通道终态，见 source_statuses 表',
       statusWording: '登记 ≠ 有效 ≠ 安全 ≠ 可入组；状态一律"登记状态，未核实"',
       mergeRule: '仅同一登记号（NCT/ChiCTR/CDE 等）合并，其余并排保留来源',
     },
     files: {},
   };
   manifest.files['trials-2026.jsonl'] = { sha256: sha256(jsonlPath) };
-  manifest.files['gpp_trials_2026.sqlite'] = { sha256: sha256(dbPath) };
+  manifest.files['gt_trials_2026.sqlite'] = { sha256: sha256(dbPath) };
   writeFileSync(join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
   if (manifest.recordCount !== lines.length || dbCount !== lines.length) {
     console.error(`一致性断言失败：manifest=${manifest.recordCount} jsonl=${lines.length} sqlite=${dbCount}`);

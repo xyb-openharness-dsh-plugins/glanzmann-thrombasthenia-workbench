@@ -1,4 +1,4 @@
-/* GPP 工作台 M2 项目探针：对 prototypes/v0.2 真实浏览器断言（IP/C/MT/Q/A/TRIAL/PRIMER 组）
+/* GT 工作台 M2 项目探针：对 prototypes/v0.2 真实浏览器断言（IP/C/MT/Q/A/TRIAL/PRIMER 组）
  * 通用铁律：先证明被测对象非空，再断言相等；SKIP 不计覆盖。
  * 全量路由探针：覆盖 ROUTES 全部叶子路由（与 check-probe-coverage.mjs 对账）。
  * 用法：node scripts/probe-gpp-m2.mjs [--port N] [--url http://...]
@@ -85,13 +85,13 @@ async function main() {
   await page.setViewport({ width: 1280, height: 860 })
   const url = argOf('--url') || `http://127.0.0.1:${PORT}/prototypes/v0.2/index.html`
   await page.goto(url, { waitUntil: 'networkidle0' })
-  await page.waitForFunction(() => window.GPP_APP && document.querySelectorAll('#nav button').length >= 9, { timeout: 5000 })
+  await page.waitForFunction(() => window.GT_APP && document.querySelectorAll('#nav button').length >= 9, { timeout: 5000 })
 
   /* ---------- NAV1/IP2：导航 9 项；每个 (view,sub) 渲染非空，孤儿页 = 0 ---------- */
   const nav = await page.evaluate(() => document.querySelectorAll('#nav button').length)
-  t('NAV1', '一级导航 9 项（GPP 定稿导航，不改一级名）', nav === 9, { nav })
+  t('NAV1', '一级导航 9 项（GT 定稿导航，不改一级名）', nav === 9, { nav })
   const walk = await page.evaluate((routes) => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     const covered = [], orphans = []
     for (const r of routes) {
       const [view, sub] = r.split('/')
@@ -106,9 +106,9 @@ async function main() {
   }, LEAF_ROUTES)
   t('IP2', '21 条叶子路由全部渲染非空（孤儿页=0，先证有内容）', walk.covered === walk.total && walk.orphans.length === 0, { covered: walk.covered, total: walk.total, orphans: walk.orphans })
 
-  /* ---------- SUBT1：每个一级页 SUBTITLE 是 GPP 同族口径（只回顾/不解读/无判读列） ---------- */
+  /* ---------- SUBT1：每个一级页 SUBTITLE 是 GT 同族口径（只回顾/不解读/无判读列） ---------- */
   const subt = await page.evaluate((pages) => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     const out = []
     for (const pg of pages) {
       app.state.page = pg; app.render()
@@ -131,37 +131,37 @@ async function main() {
 
   /* ---------- Q10/PVSW：A/B 切换整页联动、抽查不串档（含一图秀联动） ---------- */
   const before = await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.page = 'dash'; app.render()
     return { name: document.querySelector('#profile-name').textContent, flares: app.profile().flares.length }
   })
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-b'
     app.state.page = 'dash'; app.render()
   })
   const b = await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     return { name: document.querySelector('#profile-name').textContent, flares: app.profile().flares.length, shown: document.querySelector('#main').innerText.includes('王医生') }
   })
-  await page.evaluate(() => { window.GPP_APP.state.profileId = 'demo-a'; window.GPP_APP.render() })
-  const back = await page.evaluate(() => ({ name: document.querySelector('#profile-name').textContent, id: window.GPP_APP.state.profileId }))
+  await page.evaluate(() => { window.GT_APP.state.profileId = 'demo-a'; window.GT_APP.render() })
+  const back = await page.evaluate(() => ({ name: document.querySelector('#profile-name').textContent, id: window.GT_APP.state.profileId }))
   t('Q10', 'A→B→A 抽查不串档（发作条数与医生原话随档案切换）', before.name !== b.name && b.flares > before.flares && b.shown && back.id === 'demo-a', { A: before, B: { name: b.name, flares: b.flares }, back: back.name })
 
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.page = 'labs'; app.state.sub.labs = 'chart'; app.state.range = 'all'; app.render()
   })
-  const crpA = await page.evaluate(() => window.GPP_APP.seriesCount('CRP'))
-  await page.evaluate(() => { window.GPP_APP.state.profileId = 'demo-b'; window.GPP_APP.render() })
-  const crpB = await page.evaluate(() => window.GPP_APP.seriesCount('CRP'))
-  await page.evaluate(() => { window.GPP_APP.state.profileId = 'demo-a'; window.GPP_APP.render() })
-  const crpBack = await page.evaluate(() => window.GPP_APP.seriesCount('CRP'))
-  t('PVSW', '一图秀随档案切换联动不串档（A→B→A 的 CRP 序列数变化一致）', crpA === 2 && crpB > crpA && crpBack === crpA, { A: crpA, B: crpB, back: crpBack })
+  const crpA = await page.evaluate(() => window.GT_APP.seriesCount('血红蛋白'))
+  await page.evaluate(() => { window.GT_APP.state.profileId = 'demo-b'; window.GT_APP.render() })
+  const crpB = await page.evaluate(() => window.GT_APP.seriesCount('血红蛋白'))
+  await page.evaluate(() => { window.GT_APP.state.profileId = 'demo-a'; window.GT_APP.render() })
+  const crpBack = await page.evaluate(() => window.GT_APP.seriesCount('血红蛋白'))
+  t('PVSW', '一图秀随档案切换联动不串档（A→B→A 的血红蛋白序列数变化一致）', crpA === 2 && crpB > crpA && crpBack === crpA, { A: crpA, B: crpB, back: crpBack })
 
   /* ---------- MT/C：指标卡 3D（records/metrics，B 档案） ---------- */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-b'; app.state.page = 'records'; app.state.sub.records = 'metrics'; app.render()
   })
   const mcard = await page.evaluate(() => {
@@ -190,16 +190,16 @@ async function main() {
 
   /* ---------- C 组：一图秀（labs/chart，B 档案）+ smoothPath ---------- */
   const sp = await page.evaluate(() => {
-    const f = window.GPP_APP.smoothPath
+    const f = window.GT_APP.smoothPath
     if (!f) return null
     const d = f([{ x: 0, y: 10 }, { x: 10, y: 30 }, { x: 20, y: 5 }, { x: 30, y: 12 }])
     return { has: !!f, startsM: d.startsWith('M'), hasC: d.includes(' C') }
   })
   t('CHART1', 'smoothPath 存在且输出 M…C…（Fritsch–Carlson 样条）', sp && sp.has && sp.startsM && sp.hasC, sp)
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-b'; app.state.page = 'labs'; app.state.sub.labs = 'chart'
-    app.state.range = 'all'; app.state.picked = { 'CRP': true, '白细胞': true, '中性粒细胞': false, '体温': false, '白蛋白': false, '血钙': false }; app.state.showEpisodes = true; app.render()
+    app.state.range = 'all'; app.state.picked = { '血红蛋白': true, '血小板计数': true, '白细胞': false, 'APTT': false, 'PT': false, '最大聚集率(ADP)': false, '最大聚集率(胶原)': false, '铁蛋白': false }; app.state.showEpisodes = true; app.render()
   })
   const chart1 = await page.evaluate(() => {
     const svg = document.querySelector('#chart-panel svg.chart')
@@ -212,16 +212,16 @@ async function main() {
   t('C1a', '两条量纲差异大的序列都渲染为 path 且 fill=none、根节点 class=chart（先证非空）', chart1.rootClass === 'chart' && chart1.pathCount === 2 && chart1.nonEmpty && chart1.fillNone, { pathCount: chart1.pathCount, fillNone: chart1.fillNone, rootClass: chart1.rootClass })
   t('C5', '只标末点：每序列 1 个数值标签', chart1.endpointLabels === 2, { labels: chart1.endpointLabels })
   const pathsBefore = chart1.paths
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.showEpisodes = false; app.render() })
+  await page.evaluate(() => { const app = window.GT_APP; app.state.showEpisodes = false; app.render() })
   const pathsAfter = await page.evaluate(() => [...document.querySelectorAll('#chart-panel svg.chart path[fill="none"]')].map(p => p.getAttribute('d')))
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.showEpisodes = true; app.render() })
-  t('C4', '关闭发作带不改曲线（path[d] 逐项相等且非空）', JSON.stringify(pathsBefore) === JSON.stringify(pathsAfter) && pathsAfter.length > 0, { equal: JSON.stringify(pathsBefore) === JSON.stringify(pathsAfter) })
-  /* C2：单点序列（A 档案体温只有 1 条） */
+  await page.evaluate(() => { const app = window.GT_APP; app.state.showEpisodes = true; app.render() })
+  t('C4', '关闭出血带不改曲线（path[d] 逐项相等且非空）', JSON.stringify(pathsBefore) === JSON.stringify(pathsAfter) && pathsAfter.length > 0, { equal: JSON.stringify(pathsBefore) === JSON.stringify(pathsAfter) })
+  /* C2：单点序列（A 档案白细胞只有 1 条） */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-a'
     Object.keys(app.state.picked).forEach(k => { app.state.picked[k] = false })
-    app.state.picked['体温'] = true
+    app.state.picked['白细胞'] = true
     app.state.range = 'all'; app.render()
   })
   const single = await page.evaluate(() => {
@@ -230,39 +230,39 @@ async function main() {
     return { paths: svg.querySelectorAll('path[fill="none"]').length, circles: svg.querySelectorAll('circle').length }
   })
   t('C2', '单点序列：path=0、circle=1', single.paths === 0 && single.circles === 1, single)
-  /* C3：空窗口空态（A 档案血钙在近 1 月为空） */
+  /* C3：空窗口空态（A 档案铁蛋白无记录） */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     Object.keys(app.state.picked).forEach(k => { app.state.picked[k] = false })
-    app.state.picked['血钙'] = true
+    app.state.picked['铁蛋白'] = true
     app.state.range = '1m'; app.render()
   })
   const empty = await page.evaluate(() => ({
     text: document.querySelector('#chart-panel').innerText,
-    pre: window.GPP_APP.seriesCount('血钙')
+    pre: window.GT_APP.seriesCount('铁蛋白')
   }))
   t('C3', '空窗口有空态文案（前置：该序列在窗口内 0 条）', empty.pre === 0 && empty.text.includes('没有所选指标'), { pre: empty.pre, text: empty.text.slice(0, 30) })
-  /* C8：时间窗联动（B 档案 CRP：全部 5 条 → 近 3 月 2 条） */
+  /* C8：时间窗联动（B 档案血红蛋白：全部 8 条共享 → 近 3 月 1 条） */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-b'
     Object.keys(app.state.picked).forEach(k => { app.state.picked[k] = false })
-    app.state.picked['CRP'] = true
+    app.state.picked['血红蛋白'] = true
     app.state.range = 'all'; app.render()
   })
-  const allN = await page.evaluate(() => window.GPP_APP.seriesCount('CRP'))
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.range = '3m'; app.render() })
-  const w3m = await page.evaluate(() => window.GPP_APP.seriesCount('CRP'))
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.range = 'all'; app.render() })
+  const allN = await page.evaluate(() => window.GT_APP.seriesCount('血红蛋白'))
+  await page.evaluate(() => { const app = window.GT_APP; app.state.range = '3m'; app.render() })
+  const w3m = await page.evaluate(() => window.GT_APP.seriesCount('血红蛋白'))
+  await page.evaluate(() => { const app = window.GT_APP; app.state.range = 'all'; app.render() })
   t('C8', '切近 3 月后点数减少（all=' + allN + '）', allN > w3m && w3m >= 1, { all: allN, win3m: w3m })
 
   /* ---------- 私密三出口（Q35，代码级：看板摘要 / 导出预览 / AI 上下文） ---------- */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-b'; app.state.page = 'dash'; app.render()
   })
   const priv = await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     const dashText = document.querySelector('#main').innerText
     const prompt = app.aiPromptFor('labs')
     const line = app.privacyLine(app.profile().reports)
@@ -275,7 +275,7 @@ async function main() {
   })
   t('Q35a', '看板摘要与 AI 上下文排除私密记录（同一 sharedOnly 过滤）', priv.dashExcludesPrivate && priv.dashShowsCount && priv.promptExcludesPrivate, priv)
   const privAgg = await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     const st = app.derivedStatus()
     const all = app.profile().flares
     const dashText = document.querySelector('#main').innerText
@@ -286,7 +286,7 @@ async function main() {
     }
   })
   t('Q35c', '私密发作不进状态卡聚合（nearCount 只算共享，且页内标注未计入）', privAgg.nearCount === privAgg.sharedNear && privAgg.hasPrivateNote, privAgg)
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.page = 'records'; app.state.sub.records = 'summary'; app.render() })
+  await page.evaluate(() => { const app = window.GT_APP; app.state.page = 'records'; app.state.sub.records = 'summary'; app.render() })
   const histBefore = await page.evaluate(() => history.length)
   await page.evaluate(() => document.querySelector('[data-action="pv-export"]').click())
   await page.waitForSelector('.pv-overlay:not([hidden])', { timeout: 3000 })
@@ -311,7 +311,7 @@ async function main() {
   await new Promise(r => setTimeout(r, 400))
   await page.setViewport({ width: 1280, height: 500 })
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.page = 'records'; app.state.sub.records = 'summary'; app.render()
     window.scrollTo(0, 160)
   })
@@ -332,11 +332,11 @@ async function main() {
     title: document.querySelector('.pv-title').textContent
   }))
   t('DEEP2', '#page=labs 深链直达「化验记录」整页层', deepPv.open && deepPv.title === '化验记录', deepPv)
-  await page.evaluate(() => { window.GPP_APP.pv.stack = []; document.querySelector('.pv-overlay').hidden = true })
+  await page.evaluate(() => { window.GT_APP.pv.stack = []; document.querySelector('.pv-overlay').hidden = true })
 
   /* ---------- 病理报告整页层（报告详情双入口之一；A 档案带共享病理报告） ---------- */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.profileId = 'demo-a'
     app.state.page = 'reports'; app.state.sub.reports = 'list'; app.render()
     const btn = [...document.querySelectorAll('[data-open="pathology"]')][0]
@@ -357,11 +357,11 @@ async function main() {
     crumb: document.querySelector('.pv-crumb').textContent
   }))
   t('PATH1', '病理报告整页层：标题「病理报告」+ 可下钻「报告原文」第三层', pathPv.title === '病理报告' && pathPv.hasDrill && pathPv2.title.includes('原文') && pathPv2.crumb.includes('病理报告'), { l1: pathPv.title, l2: pathPv2 })
-  await page.evaluate(() => { window.GPP_APP.pv.stack = []; document.querySelector('.pv-overlay').hidden = true })
+  await page.evaluate(() => { window.GT_APP.pv.stack = []; document.querySelector('.pv-overlay').hidden = true })
 
   /* ---------- agent-draft：只填草稿不发送（Q14/Q17/Q19） ---------- */
   await page.evaluate(() => { window.__msg__ = []; window.addEventListener('message', e => window.__msg__.push({ type: e.data && e.data.type, send: e.data && e.data.send })) })
-  await page.evaluate(() => { const app = window.GPP_APP; app.state.profileId = 'demo-b'; app.state.page = 'labs'; app.state.sub.labs = 'chart'; app.render() })
+  await page.evaluate(() => { const app = window.GT_APP; app.state.profileId = 'demo-b'; app.state.page = 'labs'; app.state.sub.labs = 'chart'; app.render() })
   await page.click('[data-action="ai"]')
   const draft = await page.evaluate(() => ({
     paneVisible: !document.querySelector('#agent-pane').hidden,
@@ -374,7 +374,7 @@ async function main() {
   t('Q19', '携带上下文不含判定词', !/诊断|分级|预后|建议|风险/.test(draft.text), { text: draft.text.slice(0, 60) })
 
   /* ---------- 晨审回归：设置弹层 / 临床四段 / 看板指标卡 / 指标体系 ---------- */
-  await page.evaluate(() => { window.GPP_APP.state.page = 'dash'; window.GPP_APP.render() })
+  await page.evaluate(() => { window.GT_APP.state.page = 'dash'; window.GT_APP.render() })
   await page.click('[data-action="settings"]')
   const cfg = await page.evaluate(() => ({
     open: document.querySelector('#dialog').open,
@@ -384,20 +384,20 @@ async function main() {
   }))
   await page.evaluate(() => document.querySelector('[data-action="dialog-close"]').click())
   t('CFG1', '设置弹层打开且三 tab（工作区/MinerU/临床数据库），MinerU 未接入态如实', cfg.open && cfg.tabs.join('|') === '工作区|文档解析（MinerU）|临床数据库' && cfg.mineru && cfg.notConnected, cfg)
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.page = 'clinical'; a.state.sub.clinical = 'facts'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'clinical'; a.state.sub.clinical = 'facts'; a.render() })
   const facts = await page.evaluate(() => ({ rows: document.querySelectorAll('#main tbody tr').length, confirmed: document.querySelector('#main').innerText.includes('已确认入库') }))
   t('CLIN0', '建档页：档案字段网格 + 已确认入库口径', facts.rows >= 4 && facts.confirmed, facts)
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.sub.clinical = 'search'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.sub.clinical = 'search'; a.render() })
   /* CLIN3：多条件检索 + 排序不掺分 */
   const search = await page.evaluate(() => {
-    document.querySelector('#trial-kw').value = '佩索利'
+    document.querySelector('#trial-kw').value = '血小板无力症'
     document.querySelector('#trial-sort').value = 'title'
     document.querySelector('[data-action="trial-search"]').click()
     const res = document.querySelector('#trial-result')
-    return { rows: res.querySelectorAll('tbody tr').length, kwRows: res.innerText.includes('佩索利'), noScore: !res.innerText.includes('符合度'), note: res.innerText.includes('不掺分数') }
+    return { rows: res.querySelectorAll('tbody tr').length, kwRows: res.innerText.includes('血小板无力症'), noScore: !res.innerText.includes('符合度'), note: res.innerText.includes('不掺分数') }
   })
-  t('CLIN3', '检索多条件（关键词过滤 + 排序），结果不掺分数', search.rows === 3 && search.kwRows && search.noScore && search.note, search)
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.sub.clinical = 'match'; a.render() })
+  t('CLIN3', '检索多条件（关键词过滤 + 排序），结果不掺分数', search.rows === 5 && search.kwRows && search.noScore && search.note, search)
+  await page.evaluate(() => { const a = window.GT_APP; a.state.sub.clinical = 'match'; a.render() })
   const match = await page.evaluate(() => {
     const txt = document.querySelector('#main').innerText
     return {
@@ -406,7 +406,7 @@ async function main() {
       nm: /项对得上/.test(txt) || txt.includes('可对照项不足'),
       chain: txt.includes('证据链'),
       pool: txt.includes('候选池口径：已载 10（本地样例池）/ 返回 10 / 不是全库扫描'),
-      sampleDate: txt.includes('样例日期 2026-11-14'),
+      sampleDate: txt.includes('样例日期 2026-11-20'),
       tier: txt.includes('分层'),
       noFake: !txt.includes('入选概率'),
       enroll: txt.includes('入排标准请到官方登记页核对')
@@ -415,11 +415,11 @@ async function main() {
   t('CLIN1', '匹配页：分数方块 + n/m 行 + 证据链 + 候选池口径（已载/返回/不是全库扫描/样例日期）+ 四档分层', match.cards >= 8 && match.score && match.nm && match.chain && match.pool && match.sampleDate && match.tier && match.noFake && match.enroll, match)
   /* 35 号纯函数：可对照不足 2 不给分；靶点不进分母（签名不收靶点） */
   const tm = await page.evaluate(() => {
-    const M = window.GPPTrialMatch
-    const rel = M.items({ title: '佩索利单抗治疗脓疱型银屑病（GPP）发作（样例）', studyType: '介入性' }, { type: 'interventional' })
+    const M = window.GTTrialMatch
+    const rel = M.items({ title: 'rFVIIa 治疗血小板无力症出血发作的多中心研究（样例）', studyType: '介入性' }, { type: 'interventional' })
     const irr = M.items({ title: '糖尿病足溃疡敷料研究（样例）', studyType: '观察性' }, { type: 'interventional' })
     const relScore = M.score(rel), irrScore = M.score(irr)
-    const oneCmp = M.score(M.items({ title: '佩索利单抗（样例）', studyType: '介入性' }, { type: 'all' }))
+    const oneCmp = M.score(M.items({ title: '血小板无力症（样例）', studyType: '介入性' }, { type: 'all' }))
     return {
       relScore, irrScore, oneCmp,
       relItems: rel.map(i => i.state).join(''),
@@ -432,7 +432,7 @@ async function main() {
   /* CLIN4/SAVED-ISO：收藏 saved_trial 按档案隔离；拒收零副作用 */
   await page.evaluate(() => {
     localStorage.clear()
-    const a = window.GPP_APP
+    const a = window.GT_APP
     a.state.profileId = 'demo-a'
     a.state.page = 'clinical'; a.state.sub.clinical = 'match'; a.render()
     document.querySelector('[data-action="trial-save"]').click()
@@ -440,16 +440,16 @@ async function main() {
   const savedA = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-a') || '[]').length)
   await page.evaluate(() => document.querySelector('[data-action="trial-reject"]').click())
   const afterReject = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-a') || '[]').length)
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.profileId = 'demo-b'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-b'; a.render() })
   const savedB = await page.evaluate(() => JSON.parse(localStorage.getItem('gpp-trial-saved-demo-b') || '[]').length)
   await page.evaluate(() => localStorage.clear())
   t('CLIN4', '收藏 saved_trial 入本机、拒收零副作用（收藏数不变）', savedA === 1 && afterReject === 1, { savedA, afterReject })
   t('SAVED-ISO', '收藏按档案隔离（B 档案收藏为空）', savedB === 0, { savedB })
 
   /* ---------- TRIG1：诱因登记（B 多条 + 枚举 + 表单） ---------- */
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.profileId = 'demo-b'; a.state.page = 'flares'; a.state.sub.flares = 'trigger'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-b'; a.state.page = 'flares'; a.state.sub.flares = 'trigger'; a.render() })
   const trig = await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     return {
       rows: app.triggerLogOf().length,
       hasEnum: document.querySelector('#main').innerText.includes('停用激素') && document.querySelector('#main').innerText.includes('低钙'),
@@ -460,15 +460,15 @@ async function main() {
   t('TRIG1', '诱因登记：B 档案多条、八值枚举可点、表单在、无因果提示', trig.rows >= 4 && trig.hasEnum && trig.hasForm && trig.noCause, trig)
 
   /* ---------- TILE1/MC1：看板指标卡与指标体系 ---------- */
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.page = 'dash'; a.render() })
-  const tiles = await page.evaluate(() => ({ tiles: document.querySelectorAll('.stat-tile').length, metrics: (window.GPP_APP.DATA.metricDefs || []).length }))
+  await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'dash'; a.render() })
+  const tiles = await page.evaluate(() => ({ tiles: document.querySelectorAll('.stat-tile').length, metrics: (window.GT_APP.DATA.metricDefs || []).length }))
   t('TILE1', '看板关键指标最近值卡 ≥5 张（6 指标目录）', tiles.tiles >= 5 && tiles.metrics === 6, tiles)
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.page = 'records'; a.state.sub.records = 'metrics'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'records'; a.state.sub.records = 'metrics'; a.render() })
   const mcards = await page.evaluate(() => ({ n: document.querySelectorAll('.mcard').length, groups: document.querySelectorAll('.metric-group').length }))
   t('MC1', '指标检测页指标卡 ≥6 张、分组 4（6 指标 4 组，按有数据渲染）', mcards.n >= 6 && mcards.groups === 4, mcards)
 
   /* ---------- PRIMER：疾病概要「?」双入口 + 四段 ---------- */
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.profileId = 'demo-a'; a.state.page = 'dash'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-a'; a.state.page = 'dash'; a.render() })
   const primerTriggers = await page.evaluate(() => ({
     n: document.querySelectorAll('[data-primer-open]').length,
     labeled: [...document.querySelectorAll('[data-primer-open]')].every(b => /定义/.test(b.getAttribute('aria-label') || '') && /趋势/.test(b.getAttribute('aria-label') || ''))
@@ -499,7 +499,7 @@ async function main() {
 
   /* ---------- 晨审二轮回归：添加记录按钮 + 缺失表单 + 翻转双通道 ---------- */
   const addBtns = await page.evaluate(() => {
-    const a = window.GPP_APP
+    const a = window.GT_APP
     const out = {}
     for (const pg of ['flares', 'labs', 'treatment', 'visits', 'reports', 'mind']) {
       a.state.page = pg
@@ -511,7 +511,7 @@ async function main() {
   })
   t('ADD1', '六个可写页都有「＋添加记录」入口', Object.values(addBtns).every(Boolean), addBtns)
   const forms = await page.evaluate(() => {
-    const a = window.GPP_APP
+    const a = window.GT_APP
     const out = {}
     a.state.page = 'labs'; a.state.sub.labs = 'list'; a.render(); out.labs = !!document.querySelector('#form-lab')
     a.state.page = 'reports'; a.state.sub.reports = 'list'; a.render(); out.reports = !!document.querySelector('#form-report')
@@ -521,7 +521,7 @@ async function main() {
   })
   t('ADD2', '化验/报告/感受/诱因录入表单齐（≤6 字段、三态保存）', forms.labs && forms.reports && forms.feel && forms.trigger, forms)
   const flip2 = await page.evaluate(async () => {
-    const a = window.GPP_APP
+    const a = window.GT_APP
     a.state.flipped = {}
     a.state.page = 'records'; a.state.sub.records = 'metrics'; a.render()
     const c = document.querySelectorAll('.mcard')[0]
@@ -532,10 +532,10 @@ async function main() {
   t('FLIP2', '翻转双通道（aria-pressed + flipped class，终态 matrix3d 含 rotateY）', flip2.pressed === 'true' && flip2.cls && /matrix3d/.test(flip2.tf) && flip2.tf.includes('-1'), flip2)
 
   /* ---------- TASK1：速览「就诊前想问的事」读 A 档案 2 条待问 ---------- */
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.profileId = 'demo-a'; a.state.page = 'dash'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-a'; a.state.page = 'dash'; a.render() })
   const tasks = await page.evaluate(() => {
     const txt = document.querySelector('#main').innerText
-    const pending = window.GPP_APP.profile().questions.filter(q => !q.answered).length
+    const pending = window.GT_APP.profile().questions.filter(q => !q.answered).length
     return { hasSection: txt.includes('就诊前想问的事'), pending }
   })
   t('TASK1', '速览待问清单联动档案（A 档案 2 条待问）', tasks.hasSection && tasks.pending === 2, tasks)
@@ -560,7 +560,7 @@ async function main() {
 
   /* ---------- Q5/SPLIT：AI 面板宽度 25–45% 可拖可收 ---------- */
   await page.evaluate(() => {
-    const app = window.GPP_APP
+    const app = window.GT_APP
     app.state.page = 'dash'; app.render()
     if (document.querySelector('#agent-pane').hidden) document.querySelector('[data-action="agent-toggle"]').click()
   })
@@ -594,7 +594,7 @@ async function main() {
   t('Q26', '390 宽无横向溢出（scrollWidth===clientWidth===390）', narrow.sw === 390 && narrow.cw === 390, narrow)
 
   /* ---------- WALL1：原件墙排除私密 ---------- */
-  await page.evaluate(() => { const a = window.GPP_APP; a.state.profileId = 'demo-b'; a.state.page = 'reports'; a.state.sub.reports = 'wall'; a.render() })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.profileId = 'demo-b'; a.state.page = 'reports'; a.state.sub.reports = 'wall'; a.render() })
   const wall = await page.evaluate(() => ({
     noPrivate: !document.querySelector('#main').innerText.includes('心理咨询小结'),
     count: document.querySelectorAll('.wall-item').length

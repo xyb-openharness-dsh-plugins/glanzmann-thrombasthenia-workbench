@@ -1,0 +1,58 @@
+{
+  "topic": "glanzmann thrombasthenia",
+  "year": "2026",
+  "snapshotDate": "2026-11-21",
+  "tool": "unified-trial-mcp @ /Users/qinxiaoqiang/Downloads/unified_search_trials/dist/src/cli/main.js",
+  "queries": [
+    {
+      "keyword": "血小板无力症",
+      "note": "中文标准名"
+    },
+    {
+      "keyword": "Glanzmann thrombasthenia",
+      "note": "英文标准名"
+    },
+    {
+      "keyword": "thrombasthenia",
+      "note": "宽检索上位词（去重靠登记号）"
+    },
+    {
+      "keyword": "inherited platelet disorder",
+      "note": "家族上位词宽检索（去重靠登记号）"
+    }
+  ],
+  "perSourceLimit": 200,
+  "recordCount": 35,
+  "dbCount": 35,
+  "sourceStatusRows": 24,
+  "honesty": {
+    "offlineCorpora": "ChiCTR/CDE/CTV 离线语料仅胰腺癌覆盖；血小板无力症只依赖在线通道终态，见 source_statuses 表",
+    "statusWording": "登记 ≠ 有效 ≠ 安全 ≠ 可入组；状态一律\"登记状态，未核实\"",
+    "mergeRule": "仅同一登记号（NCT/ChiCTR/CDE 等）合并，其余并排保留来源",
+    "relevantNote": "FAILED/TIMEOUT 不算「查过」、不计覆盖率；相关条数按标题关键词统计，只进池口径见临床研究页卡头"
+  },
+  "files": {
+    "trials-2026.jsonl": {
+      "sha256": "7fc490dc465cb9c8d24566825f8d61935b0009b2c8d4c47ed746c3f9c4d75093"
+    },
+    "gt_trials_2026.sqlite": {
+      "sha256": "ee942ec6cac2d3ad80dd3df3602342cd69e826e7395cee5288efee4120c01e42"
+    }
+  },
+  "relevant": {
+    "count": 15,
+    "rule": "标题匹配 /glanzmann|血小板无力|thrombasthenia|platelet function|血小板功能/i（相关条数单独算，相关 0 不等于没有研究）"
+  },
+  "bySource": {
+    "ctv": 4,
+    "ictrp": 31
+  },
+  "channelStates": {
+    "chinadrugtrials": "NO_RESULTS",
+    "xyb_chinadrugtrials_archive": "NO_RESULTS",
+    "chictr_online": "FAILED",
+    "chictr_pancreatic_archive": "NEEDS_SETUP",
+    "ctv": "SUCCESS",
+    "ictrp": "SUCCESS"
+  }
+}
