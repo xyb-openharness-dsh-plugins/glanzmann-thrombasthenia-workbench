@@ -19,7 +19,7 @@ const PORT = Number(argOf('--port') || 8139)
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' }
 
 /* 全量叶子路由（与 app.js 顶层 ROUTES 一一对应；漏一条 check-probe-coverage 就会红） */
-const LEAF_ROUTES = ['dash', 'flares/flare', 'flares/band', 'flares/trigger', 'labs/list', 'labs/chart', 'treatment/infusion', 'treatment/meds', 'visits/prep', 'visits/hospitals', 'reports/list', 'reports/wall', 'mind/feel', 'mind/life', 'records/archive', 'records/metrics', 'records/summary', 'clinical/facts', 'clinical/search', 'clinical/match', 'clinical/saved']
+const LEAF_ROUTES = ['dash', 'flares/flare', 'flares/band', 'flares/trigger', 'labs/list', 'labs/chart', 'treatment/infusion', 'treatment/meds', 'visits/prep', 'visits/hospitals', 'reports/list', 'reports/wall', 'reports/import', 'mind/feel', 'mind/life', 'records/archive', 'records/metrics', 'records/summary', 'clinical/facts', 'clinical/search', 'clinical/match', 'clinical/saved']
 
 function findChrome() {
   if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH
@@ -386,7 +386,25 @@ async function main() {
     notConnected: document.querySelector('#dialog').innerText.includes('未接入')
   }))
   await page.evaluate(() => document.querySelector('[data-action="dialog-close"]').click())
-  t('CFG1', '设置弹层打开且三 tab（工作区/MinerU/临床数据库），MinerU 未接入态如实', cfg.open && cfg.tabs.join('|') === '工作区|文档解析（MinerU）|临床数据库' && cfg.mineru && cfg.notConnected, cfg)
+  const mineruUi = await page.evaluate(() => ({
+    tokenInput: !!document.querySelector('#mineru-token-input'),
+    saveBtn: !!document.querySelector('[data-action="mineru-token-save"]'),
+    guide: document.querySelector('#dialog').innerText.includes('申请四步'),
+    stub: /表单为占位|本原型未接入 MinerU|本仓未接入 MinerU|模块没有开发/.test(document.querySelector('#dialog').innerText),
+  }))
+  t('CFG1', '设置三 tab 齐；MinerU tab 为真流（Token 输入+保存+四步指南，零占位文案）', cfg.open && cfg.tabs.join('|') === '工作区|文档解析（MinerU）|临床数据库' && mineruUi.tokenInput && mineruUi.saveBtn && mineruUi.guide && !mineruUi.stub, { cfg, mineruUi })
+  await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'reports'; a.state.sub.reports = 'import'; a.render() })
+  const mineruImport = await page.evaluate(() => {
+    const txt = document.querySelector('#main').innerText
+    return {
+      guide: txt.includes('导入解析 · 四步') && txt.includes('确认入库'),
+      fileInput: !!document.querySelector('#mineru-file'),
+      parseBtn: !!document.querySelector('[data-action="mineru-parse"]'),
+      consent: txt.includes('点"开始解析"才上传') || txt.includes('点“开始解析”才上传'),
+      stub: /表单为占位|未接入 MinerU|模块没有开发/.test(txt),
+    }
+  })
+  t('MINERU1', '导入解析子页：四步指南（含候选核对口径）+文件选择+开始解析，知情条款在，零占位', mineruImport.guide && mineruImport.fileInput && mineruImport.parseBtn && mineruImport.consent && !mineruImport.stub, mineruImport)
   await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'clinical'; a.state.sub.clinical = 'facts'; a.render() })
   const facts = await page.evaluate(() => ({ rows: document.querySelectorAll('#main tbody tr').length, confirmed: document.querySelector('#main').innerText.includes('已确认入库') }))
   t('CLIN0', '建档页：档案字段网格 + 已确认入库口径', facts.rows >= 4 && facts.confirmed, facts)

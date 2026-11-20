@@ -3,7 +3,7 @@
 血小板无力症（Glanzmann thrombasthenia，GT）患者与照护者的本机病程资料工作台：把散落的出血发作记录、血小板输注与止血用药、血常规与聚集功能检查整理成可核对、可回溯的出血时间轴，并整理成就诊能带着走的问题清单。**只做信息整理与就诊准备，不做诊断、不给治疗建议、不做出血严重度判定。**
 
 - 认领：[issue #90](https://github.com/xyb-openharness-dsh-plugins/.github/issues/90)（claim+claimed，bot 回执 2026-11-20）
-- 版本：v0.1.0 · 状态：开发版（V2/V3 装机验证见 docs/signoffs/）
+- 版本：v0.2.0 · 状态：开发版（MinerU 全链接通）（V2/V3 装机验证见 docs/signoffs/）
 - 家族口径：出血—止血事件表达（非肿瘤固定出口）；0 访谈 · 0 临床审核如实声明（docs/USER-RESEARCH.md）
 
 ## 疾病概要

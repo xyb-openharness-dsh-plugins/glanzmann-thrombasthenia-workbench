@@ -58,11 +58,16 @@ let files = []
 for (const rel of roots) files = files.concat(walk(join(ROOT, rel)))
 
 let injected = null
+let stubSelfFile = null
+let injectedStub = null
 if (SELF_TEST) {
   const dir = mkdtempSync(join(tmpdir(), 'ph-'))
   injected = join(ROOT, 'dsh', '__self_test_placeholder.mjs')
   writeFileSync(injected, "export const name = '{{project_name}}'\n")
   files.push(injected)
+  injectedStub = join(ROOT, 'prototypes', '__self_test_stub.js')
+  writeFileSync(injectedStub, "export const x = '本仓未接入 MinerU：表单为占位'\n")
+  stubSelfFile = injectedStub
   rmSync(dir, { recursive: true, force: true })
 }
 
@@ -79,6 +84,47 @@ for (const file of files) {
 }
 
 if (injected) rmSync(injected, { force: true })
+
+/* ── 第二段：UI 功能桩文案（用户红线 2026-11-21：模块必须完整上线，不许无特殊原因占位）──
+   词表只收「功能没做完却写着占位/未接入」的表述；两类合法保留不扫：
+   ① 该行带 `placeholder-allow` 注释（降级路径/对照说明，写明理由）；
+   ② 「本形态无后端」一类降级态说明（词表里不含该短语，天然放行）。 */
+const STUB_PATTERNS = [
+  [/表单为占位/, 'Token/表单占位（应实现真流）'],
+  [/本原型未接入 MinerU|本仓未接入 MinerU/, 'MinerU 功能桩声明（应全链接通）'],
+  [/模块没(?:有)?开发(?:完成)?|未开发完成/, '模块未开发文案'],
+  [/暂未实现(?!.*降级)/, '暂未实现（应实现或写降级理由）'],
+]
+const STUB_DIRS = ['prototypes', 'public', 'src', 'dsh']
+const STUB_EXT = new Set(['.js', '.html', '.css'])
+
+const stubHits = []
+for (const rel of STUB_DIRS) {
+  for (const file of walk(join(ROOT, rel))) {
+    if (!STUB_EXT.has(extname(file))) continue
+    let body
+    try { body = readFileSync(file, 'utf8') } catch { continue }
+    const lines = body.split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes('placeholder-allow')) continue
+      for (const [re, label] of STUB_PATTERNS) {
+        const m = lines[i].match(re)
+        if (m) stubHits.push(`${file.replace(ROOT + '/', '')}:${i + 1} ${label} → ${m[0].slice(0, 30)}`)
+      }
+    }
+  }
+}
+
+
+if (stubSelfFile) rmSync(stubSelfFile, { force: true })
+
+if (stubHits.length) {
+  console.error('✗ UI 功能桩文案（模块必须完整上线，不许无特殊原因占位）：')
+  for (const h of stubHits.slice(0, 20)) console.error('  ' + h)
+  console.error(`  → 共 ${stubHits.length} 处；确属降级路径的行加 placeholder-allow 注释并写明理由`)
+  if (SELF_TEST) { console.log('自测通过：注入的功能桩文案被闸门抓到'); process.exit(0) }
+  process.exit(1)
+}
 
 if (hits.length) {
   console.error('✗ 随包文件含未替换占位符：')

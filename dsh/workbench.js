@@ -11,6 +11,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 import { openStore, closeStore, migrate } from './store.js';
+import { resolveMineruToken, saveMineruToken, MINERU_TOKEN_URL, defaultTokenFile, importFiles, toCandidates, parseLocalText, extractWithMineru, describeMineruFailure } from './mineru.js';
+import { extractObservationCandidates } from './extract.js';
 import { seedDemoData, hasDemoData } from './demo.js';
 import { readBootstrap } from './readmodels.js';
 import { DB_FILE, HOME_DIR } from '../lib/identity.js';
@@ -22,12 +24,14 @@ export class Workbench {
    * @param {string} options.root      用户资料目录（必须由用户明确指定；调用方负责校验）
    * @param {boolean} [options.seedDemo] 首次打开是否写入演示数据（默认 true，仅空库生效）
    */
-  constructor({ root, seedDemo = true } = {}) {
+  constructor({ root, seedDemo = true, tokenFile = null } = {}) {
     if (typeof root !== 'string' || root.trim() === '') throw new Error('Workbench 需要 root（用户资料目录）');
     this.root = root;
     this.dbFile = join(root, DB_FILE);
     this.db = null;
     this.seedDemo = seedDemo;
+    /* 测试/多实例隔离用：覆盖 Token 密钥文件路径（默认 ~/.gt-workbench/mineru-token） */
+    this.tokenFile = tokenFile;
   }
 
   /** 打开（幂等）。迁移与播种都在这里完成。 */
@@ -140,6 +144,18 @@ export class Workbench {
     return { ok: true, id: info.lastInsertRowid, kind }
   }
 
+  /** 就医信息写入（更正=新增 ver 行，旧行保留；不 update 不 delete）。 */
+  saveHospital({ profileKey, name, dept, contact, ver } = {}) {
+    this.open();
+    const key = String(profileKey || '').trim();
+    if (!key) throw new Error('缺少 profileKey');
+    const n = String(name || '').trim();
+    if (!n) throw new Error('医院名称为必填');
+    const info = this.db.prepare('INSERT INTO hospitals (profile_key, name, dept, contact, ver) VALUES (?,?,?,?,?)')
+      .run(key, n, String(dept || ''), String(contact || ''), Math.max(1, Number(ver) || 1));
+    return { ok: true, id: Number(info.lastInsertRowid), records: this.listSubjects() };
+  }
+
   /** demo 档案（is_demo=1）不可删。 */
   deleteSubject(profileKey) {
     this.open();
@@ -147,6 +163,164 @@ export class Workbench {
     const info = this.db.prepare('DELETE FROM subjects WHERE profile_key = ? AND is_demo = 0').run(key);
     const changed = Number(info?.changes ?? 0);
     return { deleted: changed > 0 ? key : null, reason: changed > 0 ? undefined : '不存在或演示档案不可删除', records: this.listSubjects() };
+  }
+
+  /**
+   * MinerU（18 号 v2 · 密钥与状态件）：状态只报事实（掩码/来源/路径），不报"可用性"。
+   * Token 只落本机密钥文件（默认 ~/.gt-workbench/mineru-token，0600）；环境变量仅兜底、排在其后。
+   */
+  mineruStatus() {
+    const resolved = resolveMineruToken({ env: process.env, tokenFile: this.tokenFile });
+    return {
+      tokenUrl: MINERU_TOKEN_URL,
+      configured: !!resolved,
+      source: resolved?.source ?? null,
+      masked: resolved ? '****' + String(resolved.token).slice(-4) : null,
+      tokenFile: resolved?.source === 'file' ? defaultTokenFile() : null,
+      note: resolved
+        ? (resolved.source === 'file'
+          ? '已从本机密钥文件读取（路径见 tokenFile）；只显示后 4 位'
+          : '来自环境变量 MINERU_TOKEN（兜底来源）；建议在设置页保存到本机密钥文件')
+        : '未配置：设置页可手工填入并保存到本机密钥文件（.gitignore 已忽略）',
+    };
+  }
+
+  saveMineruToken(input = {}) {
+    const token = String(input?.token ?? input ?? '').trim();
+    const result = saveMineruToken(token, { tokenFile: this.tokenFile });
+    if (!result.saved) return { ok: false, error: result.reason === 'empty-token' ? 'Token 为空，未保存' : 'Token 过长，未保存' };
+    const after = resolveMineruToken({ env: process.env });
+    return {
+      ok: true,
+      path: result.path,
+      masked: after ? '****' + String(after.token).slice(-4) : null,
+      note: '已保存到本机密钥文件（0600）；日志与回显只出掩码',
+    };
+  }
+
+  /**
+   * MinerU 六部件（18 号 v2）· ②③④⑤：导入登记 → 抽取（本机/云）→ 候选落库（in_use=0）→ 核对入库。
+   * 边界：只抄写不判断；候选核对采用才进事实层；重复（同指标同日同值）进 conflicts 不重复入库。
+   */
+  mineruImport({ profileKey, files } = {}) {
+    this.open();
+    const key = String(profileKey || '').trim();
+    if (!key) throw new Error('缺少 profileKey');
+    if (!this.db.prepare('SELECT 1 FROM subjects WHERE profile_key = ?').get(key)) throw new Error('档案不存在：' + key);
+    const list = Array.isArray(files) ? files : [];
+    const result = importFiles(list);
+    const info = this.db.prepare('INSERT INTO import_batches (profile_key, imported_on, source_desc, status) VALUES (?,?,?,?)')
+      .run(key, new Date().toISOString().slice(0, 10), `文件 ${list.length} 个（收 ${result.accepted.length} 拒 ${result.rejected.length}）`, result.accepted.length ? 'pending' : 'failed');
+    return { ok: true, batchRowId: Number(info.lastInsertRowid), accepted: result.accepted, rejected: result.rejected };
+  }
+
+  mineruStoreCandidates(batchRowId, cands, channel) {
+    const ins = this.db.prepare('INSERT INTO import_candidates (batch_id, target_table, payload, in_use, is_private) VALUES (?,?,?,0,0)');
+    const out = [];
+    for (const c of cands) {
+      const payload = { ...c.payload, channel, confidence: c.confidence, sourceLocator: c.sourceLocator };
+      const info = ins.run(batchRowId, 'lab_results', JSON.stringify(payload));
+      out.push({ candidateId: Number(info.lastInsertRowid), ...payload });
+    }
+    return out;
+  }
+
+  mineruExtractLocal({ batchRowId, profileKey, name, text, dateHint } = {}) {
+    this.open();
+    if (!batchRowId) throw new Error('缺少批次（先导入登记）');
+    const source = String(text || '');
+    if (!source.trim()) throw new Error('文本为空，不抽取');
+    let cands = extractObservationCandidates(source, dateHint ?? null);
+    if (!cands.length) {
+      /* 行式兜底（GT 指标字典）：竖线表/CSV 没命中时再试行式抽取 */
+      cands = toCandidates(parseLocalText(source, { dateHint: dateHint ?? null })).map((c) => ({
+        sourceLocator: 'line:' + (c.matchedName ?? ''),
+        confidence: 0.85,
+        payload: {
+          metricCode: c.code, valueNum: Number(c.valueText.replace(/[<>≥≤]/g, '')),
+          valueRaw: c.valueText, comparator: /[<>≥≤]/.test(c.valueText) ? (c.valueText.includes('<') ? '<' : '>') : '=',
+          unitRaw: c.unit, occurredAt: c.date ?? dateHint ?? null, sourceText: (c.matchedName ?? '') + ' ' + c.valueText,
+        },
+      })).filter((c) => Number.isFinite(c.payload.valueNum));
+    }
+    const stored = this.mineruStoreCandidates(batchRowId, cands, 'local:' + String(name || ''));
+    this.db.prepare("UPDATE import_batches SET status = ? WHERE id = ? AND status = 'pending'").run(stored.length ? 'partial' : 'failed', batchRowId);
+    return { ok: true, candidates: stored, note: stored.length ? '本机抽取完成：以下为候选，逐条核对后才入库' : '本机抽取 0 条（报告里没有可识别的 GT 指标；不影响原件保留）' };
+  }
+
+  async mineruCloudExtract({ batchRowId, profileKey, name, bytesB64, dateHint } = {}) {
+    this.open();
+    if (!batchRowId) throw new Error('缺少批次（先导入登记）');
+    const fileName = String(name || 'report.pdf');
+    const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+    const tokenInfo = resolveMineruToken({ env: process.env, tokenFile: this.tokenFile });
+    if (!tokenInfo) {
+      const e = new Error('没有可用的 MinerU Token：请先在设置页保存 Token');
+      e.kind = 'NO_TOKEN';
+      throw e;
+    }
+    let bytes;
+    try { bytes = Buffer.from(String(bytesB64 || ''), 'base64'); } catch { throw new Error('文件内容（base64）无法解码'); }
+    let markdown = '';
+    try {
+      markdown = await extractWithMineru(bytes, ext, { token: tokenInfo.token, tokenSource: tokenInfo.source, language: 'ch', fetchImpl: globalThis.fetch });
+    } catch (error) {
+      error.kind = error.kind ?? (describeMineruFailure(error)?.kind ?? null);
+      throw error;
+    }
+    const cands = extractObservationCandidates(markdown, dateHint ?? null);
+    const stored = this.mineruStoreCandidates(batchRowId, cands, 'mineru-cloud:' + fileName);
+    this.db.prepare("UPDATE import_batches SET status = ? WHERE id = ? AND status = 'pending'").run(stored.length ? 'partial' : 'failed', batchRowId);
+    this.db.prepare('INSERT INTO documents (profile_key, name, doc_type, doc_date, state, is_private) VALUES (?,?,?,?,?,0)')
+      .run(String(profileKey || ''), fileName, '报告原件（云解析）', dateHint ?? null, '解析完成');
+    return {
+      ok: true,
+      candidates: stored,
+      markdownBytes: Buffer.byteLength(markdown),
+      note: stored.length
+        ? '云解析完成：以下为候选，逐条核对后才入库（原件已随档案登记）'
+        : '云解析完成但 0 条候选（报告里没有可识别的 GT 指标）',
+    };
+  }
+
+  mineruVerify({ profileKey, acceptIds } = {}) {
+    this.open();
+    const key = String(profileKey || '').trim();
+    if (!key) throw new Error('缺少 profileKey');
+    const ids = (Array.isArray(acceptIds) ? acceptIds : []).map(Number).filter(Number.isFinite);
+    if (!ids.length) return { ok: true, accepted: 0, conflicts: [], rejected: [], note: '未选择任何候选' };
+    const titleByKey = {};
+    for (const row of this.db.prepare('SELECT key, title FROM metric_defs').all()) titleByKey[row.key] = row.title;
+    const accepted = [], conflicts = [], rejected = [];
+    const markUsed = this.db.prepare('UPDATE import_candidates SET in_use = 1, review_note = ? WHERE id = ? AND in_use = 0');
+    const conflictIns = this.db.prepare('INSERT INTO import_conflicts (batch_id, candidate_id, conflict_kind, detail, resolved_on) VALUES (?,?,?,?,NULL)');
+    for (const id of ids) {
+      const row = this.db.prepare('SELECT * FROM import_candidates WHERE id = ? AND in_use = 0').get(id);
+      if (!row) { rejected.push({ candidateId: id, reason: '候选不存在或已核对' }); continue; }
+      const payload = JSON.parse(row.payload);
+      const title = titleByKey[payload.metricCode];
+      if (!title) { rejected.push({ candidateId: id, reason: '未知指标代码：' + payload.metricCode }); continue; }
+      /* 重复检测：同档案同指标同日同值已在事实层 → 进 conflicts，不重复入库 */
+      const dup = this.db.prepare('SELECT id FROM lab_results WHERE profile_key = ? AND metric_key = ? AND measured_on = ? AND value = ?')
+        .get(key, payload.metricCode, payload.occurredAt ?? null, payload.valueNum);
+      if (dup) {
+        conflictIns.run(row.batch_id, id, 'duplicate', `同指标同日同值已存在（lab_results#${dup.id}）`);
+        markUsed.run('重复：未重复入库，进冲突清单', id);
+        conflicts.push({ candidateId: id, kind: 'duplicate', detail: payload });
+        continue;
+      }
+      const rec = this.addRecord({ kind: 'lab', profileKey: key, payload: {
+        metric: title, date: payload.occurredAt ?? null, value: payload.valueNum, unit: payload.unitRaw ?? null,
+        method: '文档解析（' + String(payload.channel || 'local') + '）', org: '自录（解析候选核对）',
+      } });
+      if (rec?.ok) {
+        markUsed.run('已核对入库 → lab#' + rec.id, id);
+        accepted.push({ candidateId: id, recordId: rec.id, metric: title });
+      } else rejected.push({ candidateId: id, reason: '写入失败' });
+    }
+    const pending = this.db.prepare('SELECT COUNT(*) AS n FROM import_candidates WHERE in_use = 0').get().n;
+    if (!pending) this.db.prepare("UPDATE import_batches SET status = 'done' WHERE status = 'partial'").run();
+    return { ok: true, accepted, conflicts, rejected, note: `已入库 ${accepted.length} 条${conflicts.length ? '；重复 ' + conflicts.length + ' 条进冲突清单（未重复写入）' : ''}` };
   }
 
   close() {

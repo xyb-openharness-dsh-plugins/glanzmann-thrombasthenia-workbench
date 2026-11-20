@@ -1,5 +1,13 @@
 # Changelog · 小板宝（血小板无力症工作台）
 
+## 0.2.0（2026-11-21 · MinerU 全链接通 + P2 清理）
+
+- **MinerU（18 号 v2）六部件全链**：①导入登记（类型/大小校验）②本机抽取（txt/md/csv，GT 指标词表，竖线表按位置对齐）③云解析（申请→上传→轮询→解包 full.md，真实 REST 实现）④候选落库（import_candidates in_use=0，核对采用才进事实层）⑤核对入库（重复=同指标同日同值进 conflicts 不重复写）⑥密钥（Token 只落 ~/.gt-workbench/mineru-token 0600；env 仅兜底；回显只出后 4 位+来源+路径）。
+- UI：报告归档新增「导入解析」子页（四步指南+知情条款+候选核对表）；设置 MinerU tab 真流（状态回显+Token 保存），占位 toast 清零。
+- 修复：trial-detail 误用变量、数据点详情指向、医院更正=新增版本落库（/api/hospitals）、一图选指标文案、h1 下限 22px。
+- 防漏：check-placeholder-free 新增 UI 功能桩文案扫描（表单为占位/未接入 MinerU/模块没有开发），self-test 双夹具验红。
+- 实测：check exit=0（49✓）· test 40/40（+mineru 4 组）· M2 探针 57/57 · primer 10/10 · page-view 13/13 · audit 44/44（版本段补记后）· 本机抽取 E2E 3 候选→入库→事实层+1（dev-server 冒烟）· 云链 401 分类 UNAUTHORIZED（本机 env Token 被远端拒绝，云端成功路径未实测——Token 有效性属账号问题）。
+
 ## 0.1.0（2026-11-21 · 开发版 · M0–M6）
 
 首个开发版。家族基线结构移植（gpp 底本 + AHA 出血病语义），GT 语义全量改写：

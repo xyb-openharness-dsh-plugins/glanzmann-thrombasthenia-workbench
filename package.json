@@ -1,6 +1,6 @@
 {
   "name": "@xyb-community/glanzmann-thrombasthenia-workbench",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "血小板无力症（Glanzmann 血小板功能缺陷）患者与照护者的本机病程资料工作台：把散落的出血发作记录、血小板输注与止血用药、血常规与聚集功能检查整理成可核对、可回溯的出血时间轴，并整理成就诊能带着走的问题清单。",
   "private": true,
   "type": "module",

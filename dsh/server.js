@@ -94,11 +94,18 @@ function isAbsolute(p) {
   return p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, limitBytes = 64 * 1024) {
   return new Promise((resolve) => {
     let raw = '';
-    req.on('data', (chunk) => { if (raw.length < 64 * 1024) raw += chunk; });
-    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
+    let overflow = false;
+    req.on('data', (chunk) => {
+      if (raw.length < limitBytes) raw += chunk;
+      else overflow = true;
+    });
+    req.on('end', () => {
+      if (overflow) return resolve({ __overflow: true });
+      try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); }
+    });
     req.on('error', () => resolve({}));
   });
 }
@@ -150,6 +157,65 @@ export function createHandler({ apiBase = '', publicDir, services }) {
       }
     }
 
+    /* ---------- MinerU（18 号 v2）：状态回显（掩码/来源/路径）+ Token 保存（只落本机密钥文件） ---------- */
+    if (pathname === apiPrefix + '/mineru/status' && services.mineruStatus) {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        return sendJson(res, 200, services.mineruStatus());
+      } catch (error) {
+        return sendJson(res, 500, { error: 'mineru status failed', detail: String(error.message || error) });
+      }
+    }
+    if (pathname === apiPrefix + '/mineru/token' && services.saveMineruToken) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, services.saveMineruToken(body));
+      } catch (error) {
+        return sendJson(res, 400, { error: 'Token 保存失败', detail: String(error.message || error) });
+      }
+    }
+    if (pathname === apiPrefix + '/mineru/import' && services.mineruImport) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req);
+        if (body.__overflow) return sendJson(res, 413, { error: '请求体过大' });
+        return sendJson(res, 200, services.mineruImport(body));
+      } catch (error) {
+        return sendJson(res, 400, { error: '导入登记失败', detail: String(error.message || error) });
+      }
+    }
+    if (pathname === apiPrefix + '/mineru/extract-local' && services.mineruExtractLocal) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req, 8 * 1024 * 1024);
+        if (body.__overflow) return sendJson(res, 413, { error: '文本过大（本机抽取上限 8MB）' });
+        return sendJson(res, 200, services.mineruExtractLocal(body));
+      } catch (error) {
+        return sendJson(res, 400, { error: '本机抽取失败', detail: String(error.message || error) });
+      }
+    }
+    if (pathname === apiPrefix + '/mineru/cloud' && services.mineruCloudExtract) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req, 32 * 1024 * 1024);
+        if (body.__overflow) return sendJson(res, 413, { error: '文件过大（云解析单件上限约 20MB）' });
+        return sendJson(res, 200, services.mineruCloudExtract(body));
+      } catch (error) {
+        return sendJson(res, 500, { error: '云解析失败', detail: String(error.message || error), kind: error?.kind ?? null });
+      }
+    }
+    if (pathname === apiPrefix + '/mineru/verify' && services.mineruVerify) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req);
+        if (body.__overflow) return sendJson(res, 413, { error: '请求体过大' });
+        return sendJson(res, 200, services.mineruVerify(body));
+      } catch (error) {
+        return sendJson(res, 400, { error: '候选核对失败', detail: String(error.message || error) });
+      }
+    }
+
     /* ---------- 患者档案：列表 / 新建 / 删除（真实用户数据，与 demo 并存） ---------- */
     if (pathname === apiPrefix + '/subjects' && services.createSubject) {
       try {
@@ -162,6 +228,18 @@ export function createHandler({ apiBase = '', publicDir, services }) {
         return sendJson(res, 405, { error: 'Method not allowed' });
       } catch (error) {
         return sendJson(res, 400, { error: '档案操作失败', detail: String(error.message || error) });
+      }
+    }
+
+    /* ---------- 就医信息：写入（更正=新版本行，历史保留） ---------- */
+    if (pathname === apiPrefix + '/hospitals' && services.saveHospital) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const body = await readJsonBody(req);
+        if (body.__overflow) return sendJson(res, 413, { error: '请求体过大' });
+        return sendJson(res, 200, services.saveHospital(body));
+      } catch (error) {
+        return sendJson(res, 400, { error: '就医信息写入失败', detail: String(error.message || error) });
       }
     }
 

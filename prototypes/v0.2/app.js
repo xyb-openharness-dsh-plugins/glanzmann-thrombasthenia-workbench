@@ -6,7 +6,7 @@
 (function (global) {
   'use strict'
 
-  var APP_INFO = { version: 'v0.1.1', build: 'BUILD_DATE_LITERAL' }
+  var APP_INFO = { version: 'v0.2.0', build: 'BUILD_DATE_LITERAL' }
   var DATA = window.DEMO_DATA
   var TODAY = DATA.TODAY
 
@@ -27,7 +27,7 @@
     labs: [['list', '化验列表'], ['chart', '一图秀']],
     treatment: [['infusion', '输注与按次'], ['meds', '日常用药']],
     visits: [['prep', '复诊问题清单'], ['hospitals', '就医信息']],
-    reports: [['list', '最近报告'], ['wall', '原件墙']],
+    reports: [['list', '最近报告'], ['wall', '原件墙'], ['import', '导入解析']],
     mind: [['feel', '当下感受'], ['life', '生活影响']],
     records: [['archive', '病情档案'], ['metrics', '指标检测'], ['summary', '病情汇总']],
     clinical: [['facts', '建档'], ['search', '检索'], ['match', '匹配'], ['saved', '收藏与跟踪']]
@@ -435,7 +435,7 @@
       '<div class="card"><b>时间范围</b><div class="chips" role="group" aria-label="时间范围">' + RANGE_DEFS.map(function (r) {
         return '<button aria-pressed="' + (state.range === r[0]) + '" data-action="range" data-range="' + r[0] + '">' + r[1] + '</button>'
       }).join('') + '</div></div>' +
-      '<div class="card"><b>选择指标</b>' + '<p class="small-note" style="margin:2px 0 6px">按指标分组（同时最多 4 条）</p>' + METRIC_GROUPS.map(function (g) {
+      '<div class="card"><b>选择指标</b>' + '<p class="small-note" style="margin:2px 0 6px">按指标分组勾选；不同量纲各自按该指标全期归一，不合并量纲</p>' + METRIC_GROUPS.map(function (g) {
         var items = g.items.filter(function (m) { return pickableMetrics().indexOf(m) >= 0 })
         if (!items.length) return ''
         return '<details class="pick" open><summary>' + esc(g.title) + '</summary>' + items.map(function (m) {
@@ -631,7 +631,7 @@
   }
   function hospitalsPage() {
     var p = profile()
-    var addbar = '<div class="actions" style="margin-bottom:12px">' + addBtn('hosp', '添加一家医院') + '</div>'
+    var addbar = '<div class="actions" style="margin-bottom:12px">' + addBtn('hosp', '添加一家医院') + '<span class="small-note">更正=新增版本；历史版本都在下面（v 列），不覆盖不删除</span></div>'
     var cards = p.hospitals.map(function (h) {
       return '<section class="card"><div class="card-head"><h3>' + esc(h.name) + '</h3><span class="pill">版本 v' + h.ver + '</span></div><p>' + esc(h.dept) + '</p><p class="small-note">联系方式：' + esc(h.contact) + '</p><button class="soft" data-action="hospital-edit" data-id="' + h.id + '">修改（=新版本，不覆盖）</button></section>'
     }).join('')
@@ -646,7 +646,7 @@
   /* ---------- 页面：报告归档 ---------- */
   function pageReports() {
     var cur = subOf('reports')
-    return head('报告归档', SUBTITLES.reports, 'reports') + subnav('reports') + (cur === 'list' ? reportsList() : reportsWall())
+    return head('报告归档', SUBTITLES.reports, 'reports') + subnav('reports') + (cur === 'list' ? reportsList() : cur === 'import' ? reportsImport() : reportsWall())
   }
   /* 病理类报告走独立整页入口（病理报告），其余走「报告详情」 */
   function reportOpenKind(r) { return r.kind === '病理' ? 'pathology' : 'report' }
@@ -677,6 +677,42 @@
       '</div><div class="actions"><button class="primary" data-action="save-report-continue">保存并继续录入</button><button data-action="save-report-close">保存并关闭</button><button data-action="cancel-form" data-form="report">取消</button></div>' +
       '<p class="small-note">私密报告不进看板摘要、导出与 AI 上下文。本原型演示录入，不真实持久化（刷新重置）。</p></section>'
   }
+  /* 导入解析（18 号 v2 ②-⑤）：四步指南 + 文件导入 + 候选核对入库。只抄写不判断；核对采用才进事实层。 */
+  function reportsImport() {
+    var m = state.mineru || {}
+    var candRows = (m.candidates || []).map(function (c) {
+      return '<tr><td><input type="checkbox" data-mineru-pick="' + esc(String(c.candidateId)) + '"' + (m.picked && m.picked[String(c.candidateId)] ? ' checked' : '') + ' aria-label="选择候选 ' + esc(String(c.candidateId)) + '"></td>' +
+        '<td>' + esc(c.metricCode || '') + '</td><td>' + esc(String(c.valueRaw ?? c.valueNum ?? '')) + '</td>' +
+        '<td>' + esc(c.unitRaw || '—') + '</td><td>' + esc(c.occurredAt || '—') + '</td>' +
+        '<td class="small-note">' + esc(c.sourceLocator || '') + '</td>' +
+        '<td class="small-note">' + esc(String(c.confidence ?? '')) + '</td></tr>'
+    }).join('')
+    var candTable = candRows
+      ? '<div class="table-wrap"><table><thead><tr><th>选</th><th>指标</th><th>数值</th><th>单位</th><th>日期</th><th>来源行</th><th>置信</th></tr></thead><tbody>' + candRows + '</tbody></table></div>' +
+        '<div class="actions" style="margin-top:8px"><button class="primary" data-action="mineru-verify">确认入库（勾选项）</button>' +
+        '<span class="small-note">核对采用才进事实层；重复（同指标同日同值）自动进冲突清单，不重复写入。</span></div>'
+      : ''
+    var resultNote = m.resultNote ? '<p class="notice plain">' + esc(m.resultNote) + '</p>' : ''
+    var rejectedNote = (m.rejected && m.rejected.length)
+      ? '<p class="small-note">拒收/未入库：' + esc(JSON.stringify(m.rejected)) + '</p>'
+      : ''
+    var conflictsNote = (m.conflicts && m.conflicts.length)
+      ? '<p class="small-note">冲突（未重复写入）：' + esc(JSON.stringify(m.conflicts)) + '</p>'
+      : ''
+    return '<section class="card"><h3>导入解析 · 四步</h3>' +
+      '<ol class="small-note" style="margin:0 0 8px;padding-left:18px">' +
+      '<li>在「设置 → 文档解析（MinerU）」保存 Token（pdf/图片需要；txt/md/csv 本机抽取不需要）</li>' +
+      '<li>下面选文件：txt/md/csv 本机抽取（不出本机）；pdf/图片走云解析——<b>点"开始解析"才上传原件到 mineru.net</b></li>' +
+      '<li>解析结果是一份候选清单：逐条勾选你要入库的（只有勾选项会写库）</li>' +
+      '<li>点"确认入库"：写进化验事实层，来源标「文档解析」；刷新后仍在</li></ol>' +
+      '<p class="notice warn">知情条款：云解析会上传原件到 mineru.net（官方服务）；不自动上传、离线时云通道不可用；本机抽取通道不上传任何内容。</p>' +
+      '<label class="small-note" for="mineru-file">选择文件（可多选；单件 ≤20MB）</label>' +
+      '<input type="file" id="mineru-file" multiple accept=".txt,.md,.csv,.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx">' +
+      '<div class="actions" style="margin-top:8px"><button class="primary" data-action="mineru-parse">开始解析</button>' +
+      '<span class="small-note" id="mineru-parse-state">' + esc(m.parseState || '') + '</span></div>' +
+      resultNote + rejectedNote + conflictsNote + candTable + '</section>'
+  }
+
   function reportsWall() {
     var p = profile()
     var tones = ['#2e6f6b', '#c96f2f', '#6b5b95', '#2e7d5b']
@@ -875,13 +911,36 @@
   }
 
   function setMineru() {
+    var st = (function () {
+      try {
+        var base = window.GT_API_BASE || ''
+        if (!base) return null
+        var xhr = new XMLHttpRequest()
+        xhr.open('GET', base + '/api/mineru/status', false)
+        xhr.send(null)
+        return xhr.status === 200 ? JSON.parse(xhr.responseText || '{}') : null
+      } catch (e) { return null }
+    })()
+    var statusHtml = st
+      ? '<p>当前状态：<b>' + (st.configured ? '已配置（' + esc(st.masked || '****') + '）' : '未配置') + '</b>' +
+        (st.source ? ' · 来源：' + (st.source === 'file' ? '本机密钥文件' : '环境变量兜底') : '') +
+        (st.tokenFile ? '<br><span class="small-note">密钥文件：<code>' + esc(st.tokenFile) + '</code>（0600，只出掩码）</span>' : '') +
+        '<br><span class="small-note">' + esc(st.note || '') + '</span></p>'
+      : '<p>当前状态：本形态无后端（纯静态预览），表单可用但无法保存；在 Desktop 或 npm start 形态下保存到本机密钥文件。</p>'
     return '<section class="card"><h3>文档解析（MinerU）</h3>' +
-      '<label><input type="checkbox" id="mineru-consent" data-action="mineru-consent"> 我已了解并将自行完成 MinerU Token 配置</label>' +
-      '<p class="notice warn" id="mineru-warning">未勾选前：不会上传、不会调用任何解析服务。</p>' +
-      '<h3 style="margin-top:12px">Token</h3><p>当前：<code>未配置</code>' + '（配置后只显示后 4 位）</p><button class="soft" data-action="mineru-token" disabled id="mineru-token-btn">替换 Token…</button>' +
-      '<h3 style="margin-top:12px">解析模型</h3><p class="small-note">固定 pipeline；不可切换 VLM——原因：与家族统一解析对齐（18 号）。</p>' +
-      '<h3 style="margin-top:12px">免费额度</h3><p class="small-note">Flash 免费额度上限：单文件 10 MB / 20 页；超出自动降级解析。</p>' +
-      '<p class="notice warn">本仓未接入 MinerU：本页的勾选与保存都不联网。</p></section>'
+      '<h4 style="margin:0 0 6px">申请四步（官方入口）</h4>' +
+      '<ol class="small-note" style="margin:0 0 8px; padding-left:18px">' +
+      '<li>到 <a href="https://mineru.net/apiManage/token" target="_blank" rel="noopener">mineru.net/apiManage/token</a> 注册并申请 Token</li>' +
+      '<li>在下方粘贴 Token 并保存（只落本机密钥文件，不上传给任何人）</li>' +
+      '<li>到「报告归档 → 导入解析」选文件（txt/md/csv 本机抽取不出本机；pdf/图片走云解析，点"开始解析"才上传）</li>' +
+      '<li>在候选表逐条核对 → 确认入库（核对采用才进事实层；重复自动进冲突清单）</li></ol>' +
+      statusHtml +
+      '<h3 style="margin-top:10px">Token</h3>' +
+      '<label for="mineru-token-input">粘贴 Token（保存后只显示后 4 位）</label>' +
+      '<input type="password" id="mineru-token-input" autocomplete="off" placeholder="粘贴你的 MinerU Token" style="width:100%">' +
+      '<div class="actions" style="margin-top:6px"><button class="primary" data-action="mineru-token-save">保存 Token 到本机</button>' +
+      '<a class="soft" href="https://mineru.net/apiManage/token" target="_blank" rel="noopener">申请/重置入口 ↗</a></div>' +
+      '<p class="notice warn">保存只写本机密钥文件（~/.gt-workbench/mineru-token，0600），不联网。云解析在「导入解析」页由你点"开始解析"才上传原件到 mineru.net。</p></section>'
   }
   function setClinical() {
     var snap = DATA.snapshotMeta || { count: 0, date: null, kind: '' }
@@ -1295,7 +1354,7 @@
     var rows = seriesFor(metric)
     var last = rows[rows.length - 1]
     if (!last) return '<p class="notice warn">没有所选指标。</p>'
-    return '<section class="card"><h3>' + esc(METRIC_TITLES[metric]) + ' · 最近一次</h3><p>' + esc(last.date) + '：<b>' + esc(last.value) + ' ' + esc(last.unit) + '</b>（' + esc(last.method) + ' · ' + esc(last.org) + '）</p><p class="notice plain">来源：' + esc(last.org) + ' 化验单；点「查看报告原文」见登记摘要。</p></section>'
+    return '<section class="card"><h3>' + esc(METRIC_TITLES[metric]) + ' · 最近一次</h3><p>' + esc(last.date) + '：<b>' + esc(last.value) + ' ' + esc(last.unit) + '</b>（' + esc(last.method) + ' · ' + esc(last.org) + '）</p><p class="notice plain">来源：' + esc(last.org) + ' 化验单；报告登记摘要在「报告归档 → 最近报告」点报告标题（整页层）查看。</p></section>'
   }
 
   /* ---------- 事件 ---------- */
@@ -1391,7 +1450,14 @@
     else if (act === 'save-report-continue' || act === 'save-report-close') { saveReport(act === 'save-report-close') }
     else if (act === 'save-feel-continue' || act === 'save-feel-close') { saveFeel(act === 'save-feel-close') }
     else if (act === 'save-family-continue' || act === 'save-family-close') { saveFamily(act === 'save-family-close') }
-    else if (act === 'hospital-edit') { toast('更正=新增版本（本原型演示入口；开发版打开表单并保留历史版本）') }
+    else if (act === 'hospital-edit') {
+      var hid = btn.getAttribute('data-id')
+      var h = (profile().hospitals || []).find(function (x) { return x.id === hid }) || {}
+      state.draft.hosp = { name: h.name || '', dept: h.dept || '', contact: h.contact || '', editOf: hid }
+      render()
+      var f = $('#form-hosp')
+      if (f) f.scrollIntoView({ block: 'center' })
+    }
     else if (act === 'flare-priv') {
       var f = p.bleeds.find(function (z) { return z.id === btn.getAttribute('data-id') })
       f.private = !f.private; render(); toast('私密标记已切换；三出口共用同一过滤')
@@ -1404,14 +1470,102 @@
       var x = p.mind.feel[Number(btn.getAttribute('data-i'))]
       if (x) { x.private = !x.private; render() }
     }
-    else if (act === 'mineru-consent') {
-      var c = $('#mineru-consent')
-      var warn = $('#mineru-warning')
-      var tk = $('#mineru-token-btn')
-      if (c.checked) { warn.textContent = '已勾选：本原型仍不联网（未接入 MinerU）。'; tk.removeAttribute('disabled') }
-      else { warn.textContent = '未勾选前：不会上传、不会调用任何解析服务。'; tk.setAttribute('disabled', '') }
+    else if (act === 'mineru-token-save') {
+      var input = $('#mineru-token-input')
+      var token = (input && input.value || '').trim()
+      var mbase = window.GT_API_BASE || ''
+      if (!mbase) { toast('本形态无后端（纯静态预览）：无法保存；请在 Desktop 或 npm start 形态使用'); return }
+      if (!token) { toast('Token 为空，未保存'); return }
+      fetch(mbase + '/api/mineru/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: token }) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d } }) })
+        .then(function (res) {
+          if (res.ok && res.d.ok) { toast('已保存到本机密钥文件（' + (res.d.masked || '****') + '）'); render() }
+          else toast('保存失败：' + (res.d.error || '未知原因'))
+        })
+        .catch(function (e) { toast('保存失败：' + String(e && e.message || e)) })
     }
-    else if (act === 'mineru-token') { toast('本原型未接入 MinerU，Token 表单为占位') }
+    else if (act === 'mineru-parse') {
+      var baseM = window.GT_API_BASE || ''
+      var fileInput = $('#mineru-file')
+      var files = fileInput && fileInput.files ? Array.prototype.slice.call(fileInput.files) : []
+      if (!files.length) { toast('先选文件再开始解析'); return }
+      if (!baseM) { toast('本形态无后端（纯静态预览）：导入解析不可用；请在 Desktop 或 npm start 形态使用'); return }
+      state.mineru = state.mineru || {}
+      state.mineru.parseState = '解析中…（云解析单件可能 10–60 秒）'
+      render()
+      var seq = Promise.resolve()
+      var collected = []
+      files.forEach(function (f) {
+        seq = seq.then(function () {
+          var lower = f.name.toLowerCase()
+          var isText = /\.(txt|md|csv)$/.test(lower)
+          if (isText) {
+            return f.text().then(function (text) {
+              return fetch(baseM + '/api/mineru/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profileKey: state.profileId, files: [{ name: f.name, size: f.size }] }) })
+                .then(function (r) { return r.json() })
+                .then(function (reg) {
+                  if (!reg.ok) throw new Error(reg.error || '导入登记失败')
+                  return fetch(baseM + '/api/mineru/extract-local', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ batchRowId: reg.batchRowId, profileKey: state.profileId, name: f.name, text: text }) })
+                    .then(function (r) { return r.json() })
+                    .then(function (d) { collected.push.apply(collected, d.candidates || []); return d.note || '' })
+                })
+            })
+          }
+          return new Promise(function (resolve, reject) {
+            var fr = new FileReader()
+            fr.onload = function () { resolve(String(fr.result).split(',')[1] || '') }
+            fr.onerror = function () { reject(new Error('文件读取失败：' + f.name)) }
+            fr.readAsDataURL(f)
+          }).then(function (b64) {
+            return fetch(baseM + '/api/mineru/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profileKey: state.profileId, files: [{ name: f.name, size: f.size }] }) })
+              .then(function (r) { return r.json() })
+              .then(function (reg) {
+                if (!reg.ok) throw new Error(reg.error || '导入登记失败')
+                return fetch(baseM + '/api/mineru/cloud', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ batchRowId: reg.batchRowId, profileKey: state.profileId, name: f.name, bytesB64: b64 }) })
+                  .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d } }) })
+                  .then(function (res) {
+                    if (!res.ok) throw new Error((res.d.error || '云解析失败') + (res.d.kind ? '（' + res.d.kind + '）' : '') + (res.d.detail ? '：' + res.d.detail : ''))
+                    collected.push.apply(collected, res.d.candidates || [])
+                    return res.d.note || ''
+                  })
+              })
+          })
+        })
+      })
+      seq.then(function () {
+        state.mineru.candidates = collected
+        state.mineru.picked = {}
+        state.mineru.parseState = ''
+        state.mineru.resultNote = collected.length
+          ? '解析完成：共 ' + collected.length + ' 条候选（来自 ' + files.length + ' 个文件）。逐条勾选后点「确认入库」。'
+          : '解析完成：0 条候选（没有可识别的 GT 指标；文件名与类型如实记录，可保留原件手填）。'
+        render()
+      }).catch(function (e) {
+        state.mineru.parseState = ''
+        state.mineru.resultNote = ''
+        toast('解析失败：' + String(e && e.message || e))
+        render()
+      })
+    }
+    else if (act === 'mineru-verify') {
+      var baseV = window.GT_API_BASE || ''
+      if (!baseV) { toast('本形态无后端：核对入库不可用'); return }
+      var picks = Array.prototype.slice.call(document.querySelectorAll('[data-mineru-pick]:checked')).map(function (el) { return Number(el.getAttribute('data-mineru-pick')) })
+      if (!picks.length) { toast('先勾选要入库的候选'); return }
+      fetch(baseV + '/api/mineru/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profileKey: state.profileId, acceptIds: picks }) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d } }) })
+        .then(function (res) {
+          if (!res.ok) { toast('核对失败：' + (res.d.error || '未知原因')); return }
+          state.mineru.candidates = (state.mineru.candidates || []).filter(function (c) { return !picks.includes(c.candidateId) })
+          state.mineru.picked = {}
+          state.mineru.conflicts = res.d.conflicts || []
+          state.mineru.rejected = res.d.rejected || []
+          state.mineru.resultNote = res.d.note || ('已入库 ' + (res.d.accepted || []).length + ' 条')
+          toast(res.d.note || '已入库')
+          render()
+        })
+        .catch(function (e) { toast('核对失败：' + String(e && e.message || e)) })
+    }
     else if (act === 'pv-export') { openPvLayer('导出预览（私密过滤后）', exportPreviewHtml()) }
   })
   /* 临床检索：原型态过滤本地样例池（多条件 + 排序，不掺分） */
@@ -1533,9 +1687,22 @@
   function saveHosp() {
     var d = state.draft.hosp || {}
     if (!d.name) { toast('医院名称为必填'); return }
-    profile().hospitals.push({ id: 'new-' + Date.now(), name: d.name, dept: d.dept || '', contact: d.contact || '未录入', ver: 1 })
+    var editOf = d.editOf || null
+    var prev = editOf ? (profile().hospitals || []).find(function (x) { return x.id === editOf }) : null
+    var rec = { id: 'new-' + Date.now(), name: d.name, dept: d.dept || '', contact: d.contact || '未录入', ver: (prev ? (prev.ver || 1) + 1 : 1), editOf: editOf }
+    profile().hospitals.push(rec)
+    persistHospital(rec)
     delete state.draft.hosp
-    render(); toast('已保存（演示）')
+    render(); toast(editOf ? '已按新版本保存（v' + rec.ver + '，旧版本保留）' : '已保存')
+  }
+  function persistHospital(rec) {
+    var base = window.GT_API_BASE || ''
+    if (!base) return /* 原型预览：内存态 */
+    fetch(base + '/api/hospitals', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ profileKey: state.profileId, name: rec.name, dept: rec.dept, contact: rec.contact, ver: rec.ver }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d } }) })
+      .then(function (res) { toast(res.ok ? '医院信息已写入本机数据库' : '写库失败：' + (res.d.error || '未知原因')) })
+      .catch(function (e) { toast('写库失败：' + String(e && e.message || e)) })
   }
   function openDialog(title, html) {
     $('#dialog-title').textContent = title
@@ -1679,6 +1846,7 @@ const ROUTES = {
   'visits/hospitals': pageVisits,
   'reports/list': pageReports,
   'reports/wall': pageReports,
+  'reports/import': pageReports,
   'mind/feel': pageMind,
   'mind/life': pageMind,
   'records/archive': pageRecords,

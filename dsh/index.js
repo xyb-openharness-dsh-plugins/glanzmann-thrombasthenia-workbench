@@ -53,6 +53,13 @@ export function createHostHandler(ctx, workbench) {
     /* 资料目录与档案：面板「配置目录」与页面「新建我的档案」都走这些 */
     dataRoot: () => workbench.dataRoot,
     setDataRoot: (dir) => workbench.setDataRoot(dir),
+    mineruStatus: () => workbench.mineruStatus(),
+    saveMineruToken: (input) => workbench.saveMineruToken(input),
+    mineruImport: (input) => workbench.mineruImport(input),
+    mineruExtractLocal: (input) => workbench.mineruExtractLocal(input),
+    mineruCloudExtract: (input) => workbench.mineruCloudExtract(input),
+    mineruVerify: (input) => workbench.mineruVerify(input),
+    saveHospital: (input) => workbench.saveHospital(input),
     listSubjects: () => workbench.listSubjects(),
     createSubject: (input) => workbench.createSubject(input),
     deleteSubject: (key) => workbench.deleteSubject(key),

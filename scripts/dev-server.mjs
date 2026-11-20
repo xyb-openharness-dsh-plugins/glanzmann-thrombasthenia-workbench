@@ -40,6 +40,13 @@ const handler = createHandler({
        资料目录与档案也走同一份：页面「配置目录」「新建我的档案」在独立启动必须可用。 */
     dataRoot: () => workbench.dataRoot,
     setDataRoot: (dir) => workbench.setDataRoot(dir),
+    mineruStatus: () => workbench.mineruStatus(),
+    saveMineruToken: (input) => workbench.saveMineruToken(input),
+    mineruImport: (input) => workbench.mineruImport(input),
+    mineruExtractLocal: (input) => workbench.mineruExtractLocal(input),
+    mineruCloudExtract: (input) => workbench.mineruCloudExtract(input),
+    mineruVerify: (input) => workbench.mineruVerify(input),
+    saveHospital: (input) => workbench.saveHospital(input),
     listSubjects: () => workbench.listSubjects(),
     createSubject: (input) => workbench.createSubject(input),
     addRecord: (input) => workbench.addRecord(input),
