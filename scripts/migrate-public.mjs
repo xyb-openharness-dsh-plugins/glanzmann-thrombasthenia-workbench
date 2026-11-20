@@ -33,11 +33,11 @@ const TITLE_OLD = '<title>GT 工作台 · 血小板无力症（交互原型 v0.2
 const TITLE_NEW = '<title>GT 工作台 · 血小板无力症</title>\n<meta name="robots" content="noindex,nofollow">';
 const BAR_OLD = '    <span>交互原型 v0.2 · 全部为模拟资料 · 合成示例</span>\n    <span>仅本页演示 · 未接入 DSH/AI</span>';
 const BAR_NEW = '    <span>开发版 · 本机数据 · 不上传 · AI 面板由宿主提供 · 业务数据仍为演示内容直到导入真实资料</span>\n    <span>版本 <b>__VERSION_DISPLAY__</b></span>';
-const CHIP_OLD = '<span class="ver-chip" id="ver-chip">v0.1.0</span>';
+const CHIP_OLD = '<span class="ver-chip" id="ver-chip">v0.1.1</span>';
 const CHIP_NEW = '<span class="ver-chip" id="ver-chip">__VERSION_DISPLAY__</span>';
-const FOOT_OLD = '<b id="app-version">v0.1.0</b><em id="app-build">BUILD_DATE_LITERAL</em>';
+const FOOT_OLD = '<b id="app-version">v0.1.1</b><em id="app-build">BUILD_DATE_LITERAL</em>';
 const FOOT_NEW = '<b id="app-version">__VERSION_DISPLAY__</b><em id="app-build">__BUILD_DATE__</em>';
-const APPINFO_OLD = "var APP_INFO = { version: 'v0.1.0', build: 'BUILD_DATE_LITERAL' }";
+const APPINFO_OLD = "var APP_INFO = { version: 'v0.1.1', build: 'BUILD_DATE_LITERAL' }";
 const APPINFO_NEW = "var APP_INFO = { version: '__VERSION_DISPLAY__', build: '__BUILD_DATE__' }";
 
 const BOOT_BLOCK = `

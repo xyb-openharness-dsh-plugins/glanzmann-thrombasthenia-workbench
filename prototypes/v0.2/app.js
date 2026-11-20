@@ -6,7 +6,7 @@
 (function (global) {
   'use strict'
 
-  var APP_INFO = { version: 'v0.1.0', build: 'BUILD_DATE_LITERAL' }
+  var APP_INFO = { version: 'v0.1.1', build: 'BUILD_DATE_LITERAL' }
   var DATA = window.DEMO_DATA
   var TODAY = DATA.TODAY
 
