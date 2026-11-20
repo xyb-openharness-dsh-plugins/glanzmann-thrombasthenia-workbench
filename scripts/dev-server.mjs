@@ -14,7 +14,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const { values } = parseArgs({ options: { root: { type: 'string' }, port: { type: 'string' } } });
-const root = values.root || process.argv[2];
+/* 位置参数兜底只接受非选项 token（--port 单独传时 process.argv[2] 是 '--port'，不能当资料目录） */
+const positional = process.argv.slice(2).find((a) => !a.startsWith('--') && a !== (values.port ?? ''));
+const root = values.root || positional;
 if (!root) {
   console.error('用法：npm start -- --root <用户资料目录>\n（本机目录由用户明确指定；不接受主目录/桌面/下载根/tmp）');
   process.exit(2);

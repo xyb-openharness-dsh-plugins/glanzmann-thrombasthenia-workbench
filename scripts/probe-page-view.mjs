@@ -95,9 +95,10 @@ async function main() {
     // 打开第一层。用程序化 click：puppeteer 的 page.click 会先 scrollIntoViewIfNeeded，
     // 那会把主页滚回顶部，A5 就永远测不出真问题（2026-10-25 实测踩到）。
     const clickSel = sel => page.evaluate(s => document.querySelector(s)?.click(), sel)
-    await clickSel('[data-open="pathology"]')
+    /* GT 仓无「病理」报告，点击入口兼容 report/pathology 两种 data-open（self-test 夹具仍是 pathology） */
+    await page.evaluate(() => (document.querySelector('[data-open="report"]') || document.querySelector('[data-open="pathology"]'))?.click())
     await page.waitForSelector('.pv-overlay:not([hidden])', { timeout: 3000 })
-    await page.waitForFunction(() => document.querySelector('.pv-title')?.textContent?.includes('病理报告'), { timeout: 3000 }).catch(() => {})
+    await page.waitForFunction(() => document.querySelector('.pv-title')?.textContent?.includes('报告'), { timeout: 3000 }).catch(() => {})
 
     // A1 宿主不滚，滚的是 .pv-body
     // 2026-10-25 改严两次，记下来免得以后再踩：
@@ -144,7 +145,7 @@ async function main() {
     const a4open = await page.evaluate(() => !!document.querySelector('.pv-panel')?.contains(document.activeElement))
     check('A4a', '打开后焦点进入层内（不留在 body）', a4open)
 
-    // 进第二层（病理报告 → 报告原文）
+    // 进第二层（报告详情 → 报告原文）
     await page.evaluate(() => [...document.querySelectorAll('.pv-body .pv-btn')].find(b => b.textContent.includes('原文'))?.click())
     await page.waitForFunction(() => document.querySelector('.pv-title')?.textContent?.includes('原文'), { timeout: 3000 }).catch(() => {})
     const depth3 = await page.evaluate(() => document.querySelectorAll('.pv-crumb').length)
@@ -157,7 +158,7 @@ async function main() {
       open: !document.querySelector('.pv-overlay')?.hidden,
       title: document.querySelector('.pv-title')?.textContent?.trim()
     }))
-    check('A2', 'Esc 只退一层（三层 → 二层，浮层仍开）', afterEsc.open && afterEsc.title === '病理报告', JSON.stringify(afterEsc))
+    check('A2', 'Esc 只退一层（三层 → 二层，浮层仍开）', afterEsc.open && (afterEsc.title === '病理报告' || afterEsc.title === '报告详情'), JSON.stringify(afterEsc))
 
     // A3 浏览器返回键等价 back()
     await page.goBack()

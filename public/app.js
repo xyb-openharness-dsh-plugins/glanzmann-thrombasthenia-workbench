@@ -97,7 +97,7 @@
   }
   /* 派生值读时算：状态卡三个数字——基于共享出血记录（私密不进三出口聚合，契约 Q35） */
   function derivedStatus() {
-    var flares = sharedOnly(profile().flares)
+    var flares = sharedOnly(profile().bleeds)
     var act = flares.find(function (f) { return f.end == null })
     var out = {}
     if (act) {
@@ -113,7 +113,7 @@
       out.sinceLast = last ? daysBetween(last, TODAY) : null
     }
     out.nearCount = flares.filter(function (f) { return new Date(f.start) >= nearCutoff() }).length
-    out.privateBleeds = profile().flares.length - flares.length
+    out.privateBleeds = profile().bleeds.length - flares.length
     return out
   }
   /* 近 90 天窗口常量唯一源 */
@@ -240,7 +240,7 @@
       '<div>' + mini + dashMetricTiles() + tasksList() + '</div></div>'
   }
   function lastEnd() {
-    var ends = sharedOnly(profile().flares).map(function (f) { return f.end }).filter(Boolean).sort()
+    var ends = sharedOnly(profile().bleeds).map(function (f) { return f.end }).filter(Boolean).sort()
     return ends[ends.length - 1]
   }
   /* 看板最近值指标卡：每个有记录的指标一张，点去指标检测看 3D 卡与走势 */
@@ -374,7 +374,7 @@
       '<div class="form-grid">' +
       '<label>日期<span class="req">*</span><input type="date" data-draft="trigger.on" value="' + esc(d.on || TODAY) + '"></label>' +
       '<label>关联出血（可留空）<select data-draft="trigger.bleedId"><option value="">不关联</option>' +
-      sharedOnly(profile().flares).map(function (f) { return '<option value="' + esc(f.id) + '"' + (d.bleedId === f.id ? ' selected' : '') + '>' + esc(f.start) + (f.end ? ' ~ ' + esc(f.end) : ' ~') + '</option>' }).join('') +
+      sharedOnly(profile().bleeds).map(function (f) { return '<option value="' + esc(f.id) + '"' + (d.bleedId === f.id ? ' selected' : '') + '>' + esc(f.start) + (f.end ? ' ~ ' + esc(f.end) : ' ~') + '</option>' }).join('') +
       '</select></label>' +
       '<label class="full">诱因勾选（可多选）<span class="chk-row">' + TRIGGER_DEFS.map(function (t) {
         return '<label class="chk"><input type="checkbox" data-trig="' + t.key + '"' + (picks.indexOf(t.key) >= 0 ? ' checked' : '') + '><span>' + esc(t.label) + '</span></label>'
@@ -529,7 +529,7 @@
       idx++
     })
     if (state.showEpisodes) {
-      sharedOnly(profile().flares).forEach(function (f) {
+      sharedOnly(profile().bleeds).forEach(function (f) {
         if (from && f.start < from && (f.end || TODAY) < from) return
         var x1 = Math.max(60, x(f.start < (from || f.start) ? (from || f.start) : f.start))
         var x2 = Math.min(W - 60, x(f.end || TODAY))
@@ -1399,7 +1399,7 @@
     if (!d.start) { $('#flare-err').textContent = '开始日期为必填项。'; return }
     var rec = { id: 'new-' + Date.now(), start: d.start, end: d.end || null, note: d.note || '', private: !!d.private }
     persistRecord('flare', rec, { start: d.start, end: d.end || null, note: d.note || '' }, !!d.private)
-    profile().flares.push(rec)
+    profile().bleeds.push(rec)
     delete state.draft.flare
     render(); toast(keep ? '已保存 1 条（演示）；可继续录入' : '已保存并关闭（演示）')
   }

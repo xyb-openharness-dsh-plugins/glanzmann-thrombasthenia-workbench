@@ -133,7 +133,7 @@ async function main() {
   const before = await page.evaluate(() => {
     const app = window.GT_APP
     app.state.page = 'dash'; app.render()
-    return { name: document.querySelector('#profile-name').textContent, flares: app.profile().flares.length }
+    return { name: document.querySelector('#profile-name').textContent, flares: app.profile().bleeds.length }
   })
   await page.evaluate(() => {
     const app = window.GT_APP
@@ -142,7 +142,7 @@ async function main() {
   })
   const b = await page.evaluate(() => {
     const app = window.GT_APP
-    return { name: document.querySelector('#profile-name').textContent, flares: app.profile().flares.length, shown: document.querySelector('#main').innerText.includes('王医生') }
+    return { name: document.querySelector('#profile-name').textContent, flares: app.profile().bleeds.length, shown: document.querySelector('#main').innerText.includes('陈医生') }
   })
   await page.evaluate(() => { window.GT_APP.state.profileId = 'demo-a'; window.GT_APP.render() })
   const back = await page.evaluate(() => ({ name: document.querySelector('#profile-name').textContent, id: window.GT_APP.state.profileId }))
@@ -277,7 +277,7 @@ async function main() {
   const privAgg = await page.evaluate(() => {
     const app = window.GT_APP
     const st = app.derivedStatus()
-    const all = app.profile().flares
+    const all = app.profile().bleeds
     const dashText = document.querySelector('#main').innerText
     return {
       nearCount: st.nearCount,
@@ -339,7 +339,7 @@ async function main() {
     const app = window.GT_APP
     app.state.profileId = 'demo-a'
     app.state.page = 'reports'; app.state.sub.reports = 'list'; app.render()
-    const btn = [...document.querySelectorAll('[data-open="pathology"]')][0]
+    const btn = [...document.querySelectorAll('[data-open="report"]')][0] || [...document.querySelectorAll('[data-open="pathology"]')][0]
     if (btn) btn.click()
   })
   await page.waitForSelector('.pv-overlay:not([hidden])', { timeout: 3000 })
@@ -356,7 +356,7 @@ async function main() {
     title: document.querySelector('.pv-title').textContent,
     crumb: document.querySelector('.pv-crumb').textContent
   }))
-  t('PATH1', '病理报告整页层：标题「病理报告」+ 可下钻「报告原文」第三层', pathPv.title === '病理报告' && pathPv.hasDrill && pathPv2.title.includes('原文') && pathPv2.crumb.includes('病理报告'), { l1: pathPv.title, l2: pathPv2 })
+  t('PATH1', '报告详情整页层：标题正确 + 可下钻「报告原文」第三层', (pathPv.title === '病理报告' || pathPv.title === '报告详情') && pathPv.hasDrill && pathPv2.title.includes('原文') && pathPv2.crumb.includes(pathPv.title), { l1: pathPv.title, l2: pathPv2 })
   await page.evaluate(() => { window.GT_APP.pv.stack = []; document.querySelector('.pv-overlay').hidden = true })
 
   /* ---------- agent-draft：只填草稿不发送（Q14/Q17/Q19） ---------- */
@@ -396,7 +396,7 @@ async function main() {
     const res = document.querySelector('#trial-result')
     return { rows: res.querySelectorAll('tbody tr').length, kwRows: res.innerText.includes('血小板无力症'), noScore: !res.innerText.includes('符合度'), note: res.innerText.includes('不掺分数') }
   })
-  t('CLIN3', '检索多条件（关键词过滤 + 排序），结果不掺分数', search.rows === 5 && search.kwRows && search.noScore && search.note, search)
+  t('CLIN3', '检索多条件（关键词过滤 + 排序），结果不掺分数', search.rows === 8 && search.kwRows && search.noScore && search.note, search)
   await page.evaluate(() => { const a = window.GT_APP; a.state.sub.clinical = 'match'; a.render() })
   const match = await page.evaluate(() => {
     const txt = document.querySelector('#main').innerText
@@ -452,7 +452,7 @@ async function main() {
     const app = window.GT_APP
     return {
       rows: app.triggerLogOf().length,
-      hasEnum: document.querySelector('#main').innerText.includes('停用激素') && document.querySelector('#main').innerText.includes('低钙'),
+      hasEnum: document.querySelector('#main').innerText.includes('牙科操作') && document.querySelector('#main').innerText.includes('月经'),
       hasForm: !!document.querySelector('#form-trigger'),
       noCause: !document.querySelector('#main').innerText.includes('因为…诱发')
     }
@@ -462,7 +462,7 @@ async function main() {
   /* ---------- TILE1/MC1：看板指标卡与指标体系 ---------- */
   await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'dash'; a.render() })
   const tiles = await page.evaluate(() => ({ tiles: document.querySelectorAll('.stat-tile').length, metrics: (window.GT_APP.DATA.metricDefs || []).length }))
-  t('TILE1', '看板关键指标最近值卡 ≥5 张（6 指标目录）', tiles.tiles >= 5 && tiles.metrics === 6, tiles)
+  t('TILE1', '看板关键指标最近值卡 ≥5 张（8 指标目录）', tiles.tiles >= 5 && tiles.metrics === 8, tiles)
   await page.evaluate(() => { const a = window.GT_APP; a.state.page = 'records'; a.state.sub.records = 'metrics'; a.render() })
   const mcards = await page.evaluate(() => ({ n: document.querySelectorAll('.mcard').length, groups: document.querySelectorAll('.metric-group').length }))
   t('MC1', '指标检测页指标卡 ≥6 张、分组 4（6 指标 4 组，按有数据渲染）', mcards.n >= 6 && mcards.groups === 4, mcards)
