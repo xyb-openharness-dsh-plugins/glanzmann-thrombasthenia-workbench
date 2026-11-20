@@ -214,6 +214,8 @@ export class Workbench {
     }
     const rdb = new DatabaseSync(dbPath, { readOnly: true });
     const kw = String(keyword || '').trim();
+    /* 35 号口径：total 是全表计数（不是过滤后条数）；返回值带 honestyNote（未核实/需人工核对/快照会过期） */
+    const total = rdb.prepare('SELECT COUNT(*) AS n FROM trials').get().n;
     const rows = kw
       ? rdb.prepare('SELECT * FROM trials WHERE title LIKE ? ORDER BY rowid LIMIT 50').all('%' + kw + '%')
       : rdb.prepare('SELECT * FROM trials ORDER BY rowid LIMIT 50').all();
@@ -224,7 +226,14 @@ export class Workbench {
       sourceUrl: r.source_url, statusNote: r.status_note, snapshotDate: r.snapshot_date,
     }));
     rdb.close();
-    return { available: true, snapshotDate: out[0]?.snapshotDate ?? null, total: out.length, records: out };
+    return {
+      available: true,
+      snapshotDate: out[0]?.snapshotDate ?? null,
+      total,
+      returned: out.length,
+      records: out,
+      honestyNote: '登记状态一律「未核实」；是否可入组需人工核对官方登记页的入排条件；快照会过期（采集日期见 snapshotDate，通道终态见设置·临床数据库）',
+    };
   }
 }
 
